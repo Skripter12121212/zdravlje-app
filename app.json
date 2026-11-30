@@ -1,25 +1,37 @@
 {
   "expo": {
-    "name": "ZdravljeApp",
+    "name": "Zdravlje",
     "slug": "ZdravljeApp",
+    "scheme": "zdravlje",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
+    "newArchEnabled": true,
     "android": {
+      "package": "com.mateo.zdravlje",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["CAMERA"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Aplikacija treba pristup galeriji za tjedne fotografije progresa.",
+          "cameraPermission": "Aplikacija treba pristup kameri za fotografiranje tjednog progresa."
+        }
+      ]
+    ]
   }
 }

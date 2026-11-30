@@ -1,0 +1,206 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { nowIso } from '@/lib/date';
+import type { CheckIn, Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
+
+// ---- Profil ----
+
+export async function getProfile(db: SQLiteDatabase): Promise<Profile | null> {
+  return db.getFirstAsync<Profile>('SELECT * FROM profile WHERE id = 1');
+}
+
+export async function saveProfile(
+  db: SQLiteDatabase,
+  data: Omit<Profile, 'id' | 'created_at' | 'updated_at'>
+): Promise<void> {
+  const now = nowIso();
+  const existing = await getProfile(db);
+  if (existing) {
+    await db.runAsync(
+      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, calorie_target=?, protein_target_g=?, updated_at=? WHERE id=1`,
+      [
+        data.age,
+        data.height_cm,
+        data.weight_kg,
+        data.sex,
+        data.goal,
+        data.location,
+        data.days_per_week,
+        data.calorie_target,
+        data.protein_target_g,
+        now,
+      ]
+    );
+  } else {
+    await db.runAsync(
+      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, calorie_target, protein_target_g, created_at, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        data.age,
+        data.height_cm,
+        data.weight_kg,
+        data.sex,
+        data.goal,
+        data.location,
+        data.days_per_week,
+        data.calorie_target,
+        data.protein_target_g,
+        now,
+        now,
+      ]
+    );
+  }
+}
+
+// ---- Voda ----
+
+export async function getWaterForDate(db: SQLiteDatabase, date: string): Promise<number> {
+  const row = await db.getFirstAsync<{ total: number | null }>(
+    'SELECT SUM(amount_ml) as total FROM water_logs WHERE date = ?',
+    [date]
+  );
+  return row?.total ?? 0;
+}
+
+export async function addWater(db: SQLiteDatabase, date: string, amountMl: number): Promise<void> {
+  await db.runAsync('INSERT INTO water_logs (date, amount_ml, created_at) VALUES (?, ?, ?)', [
+    date,
+    amountMl,
+    nowIso(),
+  ]);
+}
+
+// ---- Obroci ----
+
+export async function getMealsForDate(db: SQLiteDatabase, date: string): Promise<Meal[]> {
+  return db.getAllAsync<Meal>('SELECT * FROM meals WHERE date = ? ORDER BY time ASC', [date]);
+}
+
+export async function addMeal(
+  db: SQLiteDatabase,
+  meal: { date: string; time: string; name: string; calories: number; protein_g: number }
+): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO meals (date, time, name, calories, protein_g, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [meal.date, meal.time, meal.name, meal.calories, meal.protein_g, nowIso()]
+  );
+}
+
+export async function deleteMeal(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM meals WHERE id = ?', [id]);
+}
+
+export async function getDailyTotals(
+  db: SQLiteDatabase,
+  date: string
+): Promise<{ calories: number; protein_g: number }> {
+  const row = await db.getFirstAsync<{ calories: number | null; protein_g: number | null }>(
+    'SELECT SUM(calories) as calories, SUM(protein_g) as protein_g FROM meals WHERE date = ?',
+    [date]
+  );
+  return { calories: row?.calories ?? 0, protein_g: row?.protein_g ?? 0 };
+}
+
+// ---- Vježbe ----
+
+export async function getExercises(db: SQLiteDatabase): Promise<Exercise[]> {
+  return db.getAllAsync<Exercise>('SELECT * FROM exercises ORDER BY muscle_group, name');
+}
+
+export async function addCustomExercise(
+  db: SQLiteDatabase,
+  data: { name: string; muscle_group: string; min_reps: number; max_reps: number; increment_kg: number }
+): Promise<number> {
+  const result = await db.runAsync(
+    'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom) VALUES (?, ?, ?, ?, ?, 1)',
+    [data.name, data.muscle_group, data.min_reps, data.max_reps, data.increment_kg]
+  );
+  return result.lastInsertRowId;
+}
+
+// ---- Treninzi ----
+
+export async function getOrCreateSessionForDate(db: SQLiteDatabase, date: string): Promise<number> {
+  const existing = await db.getFirstAsync<{ id: number }>(
+    'SELECT id FROM workout_sessions WHERE date = ? ORDER BY id DESC LIMIT 1',
+    [date]
+  );
+  if (existing) return existing.id;
+
+  const result = await db.runAsync(
+    'INSERT INTO workout_sessions (date, created_at) VALUES (?, ?)',
+    [date, nowIso()]
+  );
+  return result.lastInsertRowId;
+}
+
+export async function addSet(
+  db: SQLiteDatabase,
+  set: { session_id: number; exercise_id: number; set_number: number; reps: number; weight_kg: number; rir: number | null }
+): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO workout_sets (session_id, exercise_id, set_number, reps, weight_kg, rir, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [set.session_id, set.exercise_id, set.set_number, set.reps, set.weight_kg, set.rir, nowIso()]
+  );
+}
+
+export async function getSetsForSession(db: SQLiteDatabase, sessionId: number): Promise<WorkoutSet[]> {
+  return db.getAllAsync<WorkoutSet>(
+    'SELECT * FROM workout_sets WHERE session_id = ? ORDER BY exercise_id, set_number',
+    [sessionId]
+  );
+}
+
+/** Zadnjih N treninga za vježbu, grupirano po sesiji (najnoviji prvi). */
+export async function getExerciseHistory(
+  db: SQLiteDatabase,
+  exerciseId: number,
+  limit = 5
+): Promise<{ date: string; sets: WorkoutSet[] }[]> {
+  const sessions = await db.getAllAsync<{ session_id: number; date: string }>(
+    `SELECT DISTINCT ws.session_id as session_id, s.date as date
+     FROM workout_sets ws
+     JOIN workout_sessions s ON s.id = ws.session_id
+     WHERE ws.exercise_id = ?
+     ORDER BY s.date DESC, s.id DESC
+     LIMIT ?`,
+    [exerciseId, limit]
+  );
+  const result: { date: string; sets: WorkoutSet[] }[] = [];
+  for (const session of sessions) {
+    const sets = await db.getAllAsync<WorkoutSet>(
+      'SELECT * FROM workout_sets WHERE session_id = ? AND exercise_id = ? ORDER BY set_number',
+      [session.session_id, exerciseId]
+    );
+    result.push({ date: session.date, sets });
+  }
+  return result;
+}
+
+// ---- Tjedni check-in ----
+
+export async function addCheckIn(
+  db: SQLiteDatabase,
+  checkIn: Omit<CheckIn, 'id' | 'created_at'>
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO checkins (date, weight_kg, waist_cm, photo_front, photo_side, photo_back, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      checkIn.date,
+      checkIn.weight_kg,
+      checkIn.waist_cm,
+      checkIn.photo_front,
+      checkIn.photo_side,
+      checkIn.photo_back,
+      nowIso(),
+    ]
+  );
+}
+
+export async function getCheckIns(db: SQLiteDatabase): Promise<CheckIn[]> {
+  return db.getAllAsync<CheckIn>('SELECT * FROM checkins ORDER BY date ASC');
+}
+
+export async function getLatestCheckIn(db: SQLiteDatabase): Promise<CheckIn | null> {
+  return db.getFirstAsync<CheckIn>('SELECT * FROM checkins ORDER BY date DESC LIMIT 1');
+}

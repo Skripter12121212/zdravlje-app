@@ -1,0 +1,23 @@
+import { StyleSheet, View } from 'react-native';
+
+export function ProgressBar({ progress, color }: { progress: number; color: string }) {
+  const pct = Math.max(0, Math.min(1, progress));
+  return (
+    <View style={styles.track}>
+      <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: color }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#E6ECE8',
+    overflow: 'hidden',
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 5,
+  },
+});

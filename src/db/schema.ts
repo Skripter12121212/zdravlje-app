@@ -1,0 +1,120 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+const SEED_EXERCISES: {
+  name: string;
+  muscle_group: string;
+  min_reps: number;
+  max_reps: number;
+  increment_kg: number;
+}[] = [
+  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5 },
+  { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5 },
+  { name: 'Mrtvo dizanje', muscle_group: 'Leđa', min_reps: 5, max_reps: 8, increment_kg: 2.5 },
+  { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5 },
+  { name: 'Potisak iznad glave', muscle_group: 'Ramena', min_reps: 6, max_reps: 10, increment_kg: 2 },
+  { name: 'Zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 1 },
+  { name: 'Biceps pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1 },
+  { name: 'Triceps ekstenzija', muscle_group: 'Triceps', min_reps: 10, max_reps: 15, increment_kg: 1 },
+  { name: 'Potisak nogama', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 5 },
+  { name: 'Pregib nogu', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5 },
+  { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1 },
+  { name: 'Čučanj s tijelom', muscle_group: 'Noge', min_reps: 10, max_reps: 25, increment_kg: 1 },
+  { name: 'Trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0 },
+  { name: 'Plank', muscle_group: 'Trbuh', min_reps: 30, max_reps: 90, increment_kg: 0 },
+];
+
+export async function initDb(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    PRAGMA journal_mode = WAL;
+
+    CREATE TABLE IF NOT EXISTS profile (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      age INTEGER NOT NULL,
+      height_cm REAL NOT NULL,
+      weight_kg REAL NOT NULL,
+      sex TEXT NOT NULL,
+      goal TEXT NOT NULL,
+      location TEXT NOT NULL,
+      days_per_week INTEGER NOT NULL,
+      calorie_target INTEGER NOT NULL,
+      protein_target_g INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS water_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      amount_ml INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_water_logs_date ON water_logs(date);
+
+    CREATE TABLE IF NOT EXISTS meals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      time TEXT NOT NULL,
+      name TEXT NOT NULL,
+      calories INTEGER NOT NULL,
+      protein_g REAL NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_meals_date ON meals(date);
+
+    CREATE TABLE IF NOT EXISTS exercises (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      muscle_group TEXT NOT NULL,
+      min_reps INTEGER NOT NULL,
+      max_reps INTEGER NOT NULL,
+      increment_kg REAL NOT NULL,
+      is_custom INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS workout_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_date ON workout_sessions(date);
+
+    CREATE TABLE IF NOT EXISTS workout_sets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL REFERENCES workout_sessions(id),
+      exercise_id INTEGER NOT NULL REFERENCES exercises(id),
+      set_number INTEGER NOT NULL,
+      reps INTEGER NOT NULL,
+      weight_kg REAL NOT NULL,
+      rir INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sets_session ON workout_sets(session_id);
+    CREATE INDEX IF NOT EXISTS idx_sets_exercise ON workout_sets(exercise_id);
+
+    CREATE TABLE IF NOT EXISTS checkins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      weight_kg REAL NOT NULL,
+      waist_cm REAL,
+      photo_front TEXT,
+      photo_side TEXT,
+      photo_back TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_checkins_date ON checkins(date);
+  `);
+
+  const existing = await db.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) as count FROM exercises'
+  );
+  if (!existing || existing.count === 0) {
+    await db.withTransactionAsync(async () => {
+      for (const ex of SEED_EXERCISES) {
+        await db.runAsync(
+          'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom) VALUES (?, ?, ?, ?, ?, 0)',
+          [ex.name, ex.muscle_group, ex.min_reps, ex.max_reps, ex.increment_kg]
+        );
+      }
+    });
+  }
+}

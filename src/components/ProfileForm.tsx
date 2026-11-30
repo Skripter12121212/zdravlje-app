@@ -1,0 +1,243 @@
+import { useMemo, useState } from 'react';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
+import type { Goal, Location, Profile, Sex } from '@/lib/types';
+
+type FormValues = Omit<Profile, 'id' | 'created_at' | 'updated_at'>;
+
+interface Props {
+  initial?: Partial<FormValues>;
+  submitLabel: string;
+  onSubmit: (values: FormValues) => void;
+}
+
+const SEX_OPTIONS: Sex[] = ['muski', 'zenski'];
+const GOAL_OPTIONS: Goal[] = ['mrsavljenje', 'misicna_masa', 'oboje'];
+const LOCATION_OPTIONS: Location[] = ['teretana', 'kuca'];
+
+export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
+  const [age, setAge] = useState(initial?.age ? String(initial.age) : '');
+  const [height, setHeight] = useState(initial?.height_cm ? String(initial.height_cm) : '');
+  const [weight, setWeight] = useState(initial?.weight_kg ? String(initial.weight_kg) : '');
+  const [sex, setSex] = useState<Sex>(initial?.sex ?? 'muski');
+  const [goal, setGoal] = useState<Goal>(initial?.goal ?? 'mrsavljenje');
+  const [location, setLocation] = useState<Location>(initial?.location ?? 'teretana');
+  const [daysPerWeek, setDaysPerWeek] = useState(initial?.days_per_week ?? 3);
+
+  const parsedAge = parseInt(age, 10);
+  const parsedHeight = parseFloat(height);
+  const parsedWeight = parseFloat(weight);
+
+  const valid =
+    Number.isFinite(parsedAge) &&
+    parsedAge > 0 &&
+    Number.isFinite(parsedHeight) &&
+    parsedHeight > 0 &&
+    Number.isFinite(parsedWeight) &&
+    parsedWeight > 0;
+
+  const preview = useMemo(() => {
+    if (!valid) return null;
+    return calculateTargets({
+      age: parsedAge,
+      height_cm: parsedHeight,
+      weight_kg: parsedWeight,
+      sex,
+      goal,
+      days_per_week: daysPerWeek,
+    });
+  }, [valid, parsedAge, parsedHeight, parsedWeight, sex, goal, daysPerWeek]);
+
+  function handleSubmit() {
+    if (!valid || !preview) return;
+    onSubmit({
+      age: parsedAge,
+      height_cm: parsedHeight,
+      weight_kg: parsedWeight,
+      sex,
+      goal,
+      location,
+      days_per_week: daysPerWeek,
+      calorie_target: preview.calorie_target,
+      protein_target_g: preview.protein_target_g,
+    });
+  }
+
+  return (
+    <View style={styles.container}>
+      <Field label="Dob (godine)">
+        <TextInput
+          style={styles.input}
+          keyboardType="number-pad"
+          value={age}
+          onChangeText={setAge}
+          placeholder="npr. 30"
+        />
+      </Field>
+
+      <Field label="Visina (cm)">
+        <TextInput
+          style={styles.input}
+          keyboardType="decimal-pad"
+          value={height}
+          onChangeText={setHeight}
+          placeholder="npr. 180"
+        />
+      </Field>
+
+      <Field label="Trenutna kilaža (kg)">
+        <TextInput
+          style={styles.input}
+          keyboardType="decimal-pad"
+          value={weight}
+          onChangeText={setWeight}
+          placeholder="npr. 85"
+        />
+      </Field>
+
+      <Field label="Spol">
+        <Segmented options={SEX_OPTIONS} value={sex} onChange={setSex} labels={SEX_LABEL} />
+      </Field>
+
+      <Field label="Cilj">
+        <Segmented options={GOAL_OPTIONS} value={goal} onChange={setGoal} labels={GOAL_LABEL} />
+      </Field>
+
+      <Field label="Gdje trenira">
+        <Segmented options={LOCATION_OPTIONS} value={location} onChange={setLocation} labels={LOCATION_LABEL} />
+      </Field>
+
+      <Field label={`Dana treninga tjedno: ${daysPerWeek}`}>
+        <View style={styles.stepperRow}>
+          <TouchableOpacity
+            style={styles.stepperBtn}
+            onPress={() => setDaysPerWeek((d) => Math.max(0, d - 1))}
+          >
+            <Text style={styles.stepperBtnText}>−</Text>
+          </TouchableOpacity>
+          <Text style={styles.stepperValue}>{daysPerWeek}</Text>
+          <TouchableOpacity
+            style={styles.stepperBtn}
+            onPress={() => setDaysPerWeek((d) => Math.min(7, d + 1))}
+          >
+            <Text style={styles.stepperBtnText}>+</Text>
+          </TouchableOpacity>
+        </View>
+      </Field>
+
+      {preview && (
+        <View style={styles.previewBox}>
+          <Text style={styles.previewTitle}>Izračunati dnevni ciljevi</Text>
+          <Text style={styles.previewLine}>Kalorije: {preview.calorie_target} kcal</Text>
+          <Text style={styles.previewLine}>Proteini: {preview.protein_target_g} g</Text>
+          <Text style={styles.previewHint}>
+            BMR {preview.bmr} kcal · TDEE {preview.tdee} kcal
+          </Text>
+        </View>
+      )}
+
+      <TouchableOpacity
+        style={[styles.submitBtn, !valid && styles.submitBtnDisabled]}
+        onPress={handleSubmit}
+        disabled={!valid}
+      >
+        <Text style={styles.submitBtnText}>{submitLabel}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  labels,
+}: {
+  options: T[];
+  value: T;
+  onChange: (v: T) => void;
+  labels: Record<T, string>;
+}) {
+  return (
+    <View style={styles.segmented}>
+      {options.map((opt) => {
+        const active = opt === value;
+        return (
+          <TouchableOpacity
+            key={opt}
+            style={[styles.segment, active && styles.segmentActive]}
+            onPress={() => onChange(opt)}
+          >
+            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{labels[opt]}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 4 },
+  field: { marginBottom: 18 },
+  label: { fontSize: 14, fontWeight: '600', color: '#1C2B23', marginBottom: 8 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D7E0DB',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 16,
+    backgroundColor: '#fff',
+  },
+  segmented: { flexDirection: 'row', gap: 8 },
+  segment: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#D7E0DB',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  segmentActive: { backgroundColor: '#2E7D5B', borderColor: '#2E7D5B' },
+  segmentText: { color: '#1C2B23', fontSize: 13, fontWeight: '500' },
+  segmentTextActive: { color: '#fff' },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stepperBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#2E7D5B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnText: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center' },
+  previewBox: {
+    backgroundColor: '#EAF4EF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  previewTitle: { fontWeight: '700', marginBottom: 6, color: '#1C2B23' },
+  previewLine: { fontSize: 15, color: '#1C2B23' },
+  previewHint: { fontSize: 12, color: '#4F6A5C', marginTop: 6 },
+  submitBtn: {
+    backgroundColor: '#2E7D5B',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  submitBtnDisabled: { opacity: 0.5 },
+  submitBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+});
