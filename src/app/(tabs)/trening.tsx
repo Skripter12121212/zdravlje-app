@@ -24,6 +24,7 @@ import {
   setSetting,
 } from '@/db/queries';
 import { addDays, dayLabelHr, dayOffsetInWeek, todayStr } from '@/lib/date';
+import { openFormVideo } from '@/lib/exerciseVideo';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import { DAY_TYPE_LABEL, FOCUS_GROUP_LABEL, getDayType, getExercisesForDayType, getSubstitutes } from '@/lib/split';
 import type { Exercise, Profile, WorkoutSet } from '@/lib/types';
@@ -166,8 +167,24 @@ export default function Trening() {
               {suggestion.reps_target} ponavljanja
             </Text>
             <Text style={styles.suggestionNote}>{suggestion.note}</Text>
+            {suggestion.plateau && (
+              <TouchableOpacity
+                style={styles.swapOnPlateauBtn}
+                onPress={() => {
+                  setSubsModalFor(selected);
+                  setSelected(null);
+                }}
+              >
+                <Text style={styles.swapOnPlateauBtnText}>Pogledaj zamjensku vježbu</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
+
+        <TouchableOpacity style={styles.howToBtn} onPress={() => openFormVideo(selected.name)}>
+          <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
+          <Text style={styles.howToBtnText}>Kako se pravilno radi (video)</Text>
+        </TouchableOpacity>
 
         {isToday && (
           <View style={styles.form}>
@@ -395,6 +412,24 @@ const styles = StyleSheet.create({
   suggestionTitle: { fontSize: 12, color: '#4F6A5C', fontWeight: '700' },
   suggestionValue: { fontSize: 18, fontWeight: '800', color: '#1C2B23', marginTop: 2 },
   suggestionNote: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
+  swapOnPlateauBtn: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  swapOnPlateauBtnText: { color: '#A15C1E', fontWeight: '700', fontSize: 13 },
+  howToBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 20,
+    marginBottom: 10,
+    paddingVertical: 8,
+  },
+  howToBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
   form: { paddingHorizontal: 20, gap: 10, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 10 },
   third: { flex: 1 },

@@ -71,6 +71,25 @@ export default function ProfilScreen() {
     await setSetting(db, 'focus_muscle_groups', JSON.stringify(focusGroups));
     await setSetting(db, 'training_minutes_per_weekday', JSON.stringify(trainingMinutes));
     await setSetting(db, 'home_equipment', JSON.stringify(homeEquipment));
+
+    if (profile) {
+      const weeklyTrainingMinutes = trainingMinutes.reduce((sum, m) => sum + m, 0);
+      const calc = calculateTargets({
+        age: profile.age,
+        height_cm: profile.height_cm,
+        weight_kg: profile.weight_kg,
+        sex: profile.sex,
+        goal: profile.goal,
+        days_per_week: profile.days_per_week,
+        target_weight_kg: profile.target_weight_kg,
+        target_date: profile.target_date,
+        weekly_training_minutes: weeklyTrainingMinutes,
+      });
+      const updated = { ...profile, calorie_target: calc.calorie_target, protein_target_g: calc.protein_target_g };
+      await saveProfile(db, updated);
+      setProfile(updated);
+    }
+
     setTrainingSaved(true);
     setTimeout(() => setTrainingSaved(false), 2000);
   };
@@ -216,7 +235,11 @@ export default function ProfilScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Postavke treninga</Text>
-          <Text style={styles.fieldLabel}>
+          <Text style={styles.helperText}>
+            Koliko vremena odvojiš za trening tjedno utječe i na dnevni cilj kalorija ispod - što
+            više i duže treniraš, to se cilj automatski malo povećava kad spremiš promjene.
+          </Text>
+          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
             Dodatni fokus (dijelovi tijela koje želiš najviše naglasiti — možeš odabrati više)
           </Text>
           <View style={styles.chipRow}>
@@ -311,7 +334,11 @@ export default function ProfilScreen() {
           )}
 
           <TouchableOpacity style={styles.saveAiBtn} onPress={saveTrainingSettings}>
-            <Text style={styles.saveAiBtnText}>{trainingSaved ? 'Spremljeno ✓' : 'Spremi postavke treninga'}</Text>
+            <Text style={styles.saveAiBtnText}>
+              {trainingSaved
+                ? `Spremljeno ✓ · Cilj: ${profile?.calorie_target ?? 0} kcal`
+                : 'Spremi postavke treninga'}
+            </Text>
           </TouchableOpacity>
         </View>
 

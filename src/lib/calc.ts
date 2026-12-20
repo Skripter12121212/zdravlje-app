@@ -9,6 +9,8 @@ export interface CalorieInput {
   days_per_week: number;
   target_weight_kg?: number | null;
   target_date?: string | null;
+  /** Stvarna tjedna količina treninga u minutama (zbroj po danima); ako nije poznata, procjenjuje se iz days_per_week. */
+  weekly_training_minutes?: number;
 }
 
 export interface CalorieResult {
@@ -38,11 +40,16 @@ export function calculateBmr({ age, height_cm, weight_kg, sex }: CalorieInput): 
   return sex === 'muski' ? base + 5 : base - 161;
 }
 
-function activityFactor(daysPerWeek: number): number {
-  if (daysPerWeek <= 1) return 1.2;
-  if (daysPerWeek <= 3) return 1.375;
-  if (daysPerWeek <= 5) return 1.55;
-  return 1.725;
+/**
+ * Faktor aktivnosti prema stvarnoj tjednoj količini treninga (u minutama), a ne samo broju dana -
+ * dulji i/ili učestaliji treninzi dižu potrošnju, pa i dozvoljeni unos kalorija.
+ */
+function activityFactor(weeklyTrainingMinutes: number): number {
+  if (weeklyTrainingMinutes <= 60) return 1.2;
+  if (weeklyTrainingMinutes <= 180) return 1.375;
+  if (weeklyTrainingMinutes <= 270) return 1.55;
+  if (weeklyTrainingMinutes <= 450) return 1.725;
+  return 1.9;
 }
 
 function proteinPerKg(goal: Goal): number {
@@ -53,7 +60,8 @@ function proteinPerKg(goal: Goal): number {
 
 export function calculateTargets(input: CalorieInput): CalorieResult {
   const bmr = calculateBmr(input);
-  const tdee = bmr * activityFactor(input.days_per_week);
+  const weeklyTrainingMinutes = input.weekly_training_minutes ?? input.days_per_week * 45;
+  const tdee = bmr * activityFactor(weeklyTrainingMinutes);
 
   const protein_target_g = input.weight_kg * proteinPerKg(input.goal);
 
