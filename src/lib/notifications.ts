@@ -1,0 +1,53 @@
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+
+const CHANNEL_ID = 'kreatin';
+const REMINDER_END_HOUR = 22;
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+async function ensureNotificationsReady(): Promise<boolean> {
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name: 'Podsjetnik za kreatin',
+    importance: AndroidImportance.HIGH,
+  });
+  const { status: existing } = await Notifications.getPermissionsAsync();
+  if (existing === 'granted') return true;
+  const { status } = await Notifications.requestPermissionsAsync();
+  return status === 'granted';
+}
+
+/** Zakazuje podsjetnike svaki puni sat od `fromHour` do 22h, samo za preostale (buduće) sate danas. */
+export async function scheduleCreatineReminders(fromHour: number): Promise<string[]> {
+  const ready = await ensureNotificationsReady();
+  if (!ready) return [];
+
+  const now = new Date();
+  const ids: string[] = [];
+  for (let hour = fromHour; hour <= REMINDER_END_HOUR; hour++) {
+    const fireDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
+    if (fireDate.getTime() <= now.getTime()) continue;
+    const id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'Kreatin 💊',
+        body: 'Jesi li danas popio/la kreatin?',
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireDate },
+    });
+    ids.push(id);
+  }
+  return ids;
+}
+
+export async function cancelCreatineReminders(ids: string[]): Promise<void> {
+  await Promise.all(
+    ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}))
+  );
+}

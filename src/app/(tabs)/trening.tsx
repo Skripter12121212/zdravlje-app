@@ -23,9 +23,9 @@ import {
   getSetsForSession,
   setSetting,
 } from '@/db/queries';
-import { addDays, dayLabelHr, todayStr } from '@/lib/date';
+import { addDays, dayLabelHr, dayOffsetInWeek, todayStr } from '@/lib/date';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
-import { DAY_TYPE_LABEL, getDayType, getExercisesForDayType, getSubstitutes } from '@/lib/split';
+import { DAY_TYPE_LABEL, FOCUS_GROUP_LABEL, getDayType, getExercisesForDayType, getSubstitutes } from '@/lib/split';
 import type { Exercise, Profile, WorkoutSet } from '@/lib/types';
 
 export default function Trening() {
@@ -36,6 +36,8 @@ export default function Trening() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [substitutions, setSubstitutions] = useState<Record<number, number>>({});
+  const [focusGroup, setFocusGroup] = useState('');
+  const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [subsModalFor, setSubsModalFor] = useState<Exercise | null>(null);
   const [selected, setSelected] = useState<Exercise | null>(null);
@@ -55,6 +57,18 @@ export default function Trening() {
 
     const subsRaw = await getSetting(db, `subs_${date}`);
     setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
+
+    const [focusRaw, minutesRaw] = await Promise.all([
+      getSetting(db, 'focus_muscle_group'),
+      getSetting(db, 'training_minutes_per_weekday'),
+    ]);
+    setFocusGroup(focusRaw ?? '');
+    if (minutesRaw) {
+      const perWeekday: number[] = JSON.parse(minutesRaw);
+      setTrainingMinutes(perWeekday[dayOffsetInWeek(date)] ?? null);
+    } else {
+      setTrainingMinutes(null);
+    }
 
     if (isToday) {
       const id = await getOrCreateSessionForDate(db, date);
@@ -113,7 +127,7 @@ export default function Trening() {
 
   const dayType = profile ? getDayType(profile.days_per_week, date) : 'odmor';
   const assigned = profile
-    ? getExercisesForDayType(dayType, exercises).map(
+    ? getExercisesForDayType(dayType, exercises, { focusGroup, minutesAvailable: trainingMinutes }).map(
         (e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e
       )
     : [];
@@ -224,6 +238,9 @@ export default function Trening() {
         ListHeaderComponent={
           <View style={styles.splitHeader}>
             <Text style={styles.splitTitle}>{DAY_TYPE_LABEL[dayType]}</Text>
+            {focusGroup !== '' && (
+              <Text style={styles.empty}>Fokus: {FOCUS_GROUP_LABEL[focusGroup]}</Text>
+            )}
             {dayType === 'odmor' && (
               <Text style={styles.empty}>Danas je planiran dan odmora.</Text>
             )}

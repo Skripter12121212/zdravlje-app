@@ -17,6 +17,9 @@ const SEED_EXERCISES: {
   { name: 'Triceps ekstenzija', muscle_group: 'Triceps', min_reps: 10, max_reps: 15, increment_kg: 1 },
   { name: 'Potisak nogama', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 5 },
   { name: 'Pregib nogu', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5 },
+  { name: 'Hip thrust', muscle_group: 'Guzica', min_reps: 8, max_reps: 15, increment_kg: 5 },
+  { name: 'Bugarski čučanj', muscle_group: 'Guzica', min_reps: 8, max_reps: 12, increment_kg: 2.5 },
+  { name: 'Zakoračaj s utegom', muscle_group: 'Guzica', min_reps: 10, max_reps: 15, increment_kg: 2.5 },
   { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1 },
   { name: 'Čučanj s tijelom', muscle_group: 'Noge', min_reps: 10, max_reps: 25, increment_kg: 1 },
   { name: 'Trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0 },
@@ -124,12 +127,12 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
     );
   `);
 
-  const existing = await db.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM exercises'
-  );
-  if (!existing || existing.count === 0) {
+  const existingNames = await db.getAllAsync<{ name: string }>('SELECT name FROM exercises');
+  const existingNameSet = new Set(existingNames.map((e) => e.name));
+  const missing = SEED_EXERCISES.filter((ex) => !existingNameSet.has(ex.name));
+  if (missing.length > 0) {
     await db.withTransactionAsync(async () => {
-      for (const ex of SEED_EXERCISES) {
+      for (const ex of missing) {
         await db.runAsync(
           'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom) VALUES (?, ?, ?, ?, ?, 0)',
           [ex.name, ex.muscle_group, ex.min_reps, ex.max_reps, ex.increment_kg]

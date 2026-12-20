@@ -14,8 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import { formatDateHr } from '@/lib/date';
+import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { ProfileForm } from '@/components/ProfileForm';
 import type { Profile } from '@/lib/types';
+
+const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
+const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
 
 export default function ProfilScreen() {
   const db = useSQLiteContext();
@@ -24,11 +28,17 @@ export default function ProfilScreen() {
   const [apiKey, setApiKey] = useState('');
   const [dislikes, setDislikes] = useState('');
   const [aiSaved, setAiSaved] = useState(false);
+  const [focusGroup, setFocusGroup] = useState('');
+  const [trainingMinutes, setTrainingMinutes] = useState<number[]>(DEFAULT_TRAINING_MINUTES);
+  const [trainingSaved, setTrainingSaved] = useState(false);
 
   const load = useCallback(async () => {
     setProfile(await getProfile(db));
     setApiKey((await getSetting(db, 'gemini_api_key')) ?? '');
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
+    setFocusGroup((await getSetting(db, 'focus_muscle_group')) ?? '');
+    const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
+    setTrainingMinutes(minutesRaw ? JSON.parse(minutesRaw) : DEFAULT_TRAINING_MINUTES);
   }, [db]);
 
   useFocusEffect(
@@ -43,6 +53,19 @@ export default function ProfilScreen() {
     setAiSaved(true);
     setTimeout(() => setAiSaved(false), 2000);
   };
+
+  const saveTrainingSettings = async () => {
+    await setSetting(db, 'focus_muscle_group', focusGroup);
+    await setSetting(db, 'training_minutes_per_weekday', JSON.stringify(trainingMinutes));
+    setTrainingSaved(true);
+    setTimeout(() => setTrainingSaved(false), 2000);
+  };
+
+  function updateMinutesForDay(index: number, delta: number) {
+    setTrainingMinutes((mins) =>
+      mins.map((m, i) => (i === index ? Math.max(0, Math.min(150, m + delta)) : m))
+    );
+  }
 
   if (!profile) return null;
 
@@ -131,6 +154,50 @@ export default function ProfilScreen() {
           </TouchableOpacity>
         </View>
 
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Postavke treninga</Text>
+          <Text style={styles.fieldLabel}>Dodatni fokus (koji dio tijela želiš naglasiti)</Text>
+          <View style={styles.chipRow}>
+            {FOCUS_GROUPS.map((g) => {
+              const active = g === focusGroup;
+              return (
+                <TouchableOpacity
+                  key={g || 'none'}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => setFocusGroup(g)}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {FOCUS_GROUP_LABEL[g]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+            Koliko dugo možeš vježbati pojedini dan (minute)
+          </Text>
+          {WEEKDAY_LABELS.map((label, i) => (
+            <View key={label} style={styles.dayMinutesRow}>
+              <Text style={styles.dayMinutesLabel}>{label}</Text>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity style={styles.stepperBtnSmall} onPress={() => updateMinutesForDay(i, -15)}>
+                  <Text style={styles.stepperBtnText}>−</Text>
+                </TouchableOpacity>
+                <Text style={styles.stepperValueSmall}>{trainingMinutes[i]}</Text>
+                <TouchableOpacity style={styles.stepperBtnSmall} onPress={() => updateMinutesForDay(i, 15)}>
+                  <Text style={styles.stepperBtnText}>+</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+          <Text style={styles.helperText}>0 minuta znači da taj dan preskačeš trening bez obzira na raspored.</Text>
+
+          <TouchableOpacity style={styles.saveAiBtn} onPress={saveTrainingSettings}>
+            <Text style={styles.saveAiBtnText}>{trainingSaved ? 'Spremljeno ✓' : 'Spremi postavke treninga'}</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={styles.editBtn} onPress={() => setEditing(true)}>
           <Text style={styles.editBtnText}>Uredi profil</Text>
         </TouchableOpacity>
@@ -201,6 +268,36 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   saveAiBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: '#D7E0DB',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+  },
+  chipActive: { backgroundColor: '#2E7D5B', borderColor: '#2E7D5B' },
+  chipText: { color: '#1C2B23', fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: '#fff' },
+  dayMinutesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  dayMinutesLabel: { color: '#1C2B23', fontWeight: '600', fontSize: 14, width: 40 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepperBtnSmall: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#2E7D5B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  stepperValueSmall: { fontSize: 15, fontWeight: '700', color: '#1C2B23', minWidth: 32, textAlign: 'center' },
   editBtn: { backgroundColor: '#2E7D5B', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   editBtnText: { color: '#fff', fontWeight: '700' },
   modalTitle: { fontSize: 22, fontWeight: '800', color: '#1C2B23', marginBottom: 10 },

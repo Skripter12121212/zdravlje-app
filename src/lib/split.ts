@@ -13,8 +13,23 @@ export const DAY_TYPE_LABEL: Record<DayType, string> = {
 const MUSCLE_GROUPS_BY_TYPE: Record<Exclude<DayType, 'odmor'>, string[]> = {
   guraj: ['Prsa', 'Ramena', 'Triceps'],
   vuci: ['Leđa', 'Biceps'],
-  noge: ['Noge', 'Trbuh'],
+  noge: ['Noge', 'Guzica', 'Trbuh'],
   cijelo_tijelo: ['Prsa', 'Noge', 'Leđa', 'Ramena', 'Trbuh'],
+};
+
+/** Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga. '' = bez posebnog fokusa. */
+export const FOCUS_GROUPS = ['', 'Guzica', 'Biceps', 'Triceps', 'Ramena', 'Leđa', 'Noge', 'Prsa', 'Trbuh'];
+
+export const FOCUS_GROUP_LABEL: Record<string, string> = {
+  '': 'Bez posebnog fokusa',
+  Guzica: 'Guzica',
+  Biceps: 'Bicepsi',
+  Triceps: 'Tricepsi',
+  Ramena: 'Ramena',
+  Leđa: 'Leđa',
+  Noge: 'Noge',
+  Prsa: 'Prsa',
+  Trbuh: 'Trbuh',
 };
 
 /** Raspored po danima u tjednu (0 = ponedjeljak ... 6 = nedjelja), ovisno o broju treninga tjedno. */
@@ -36,14 +51,27 @@ export function getDayType(daysPerWeek: number, dateStr: string): DayType {
   return SPLIT_BY_DAYS[clamped][weekdayIndex];
 }
 
-export function getExercisesForDayType(dayType: DayType, exercises: Exercise[]): Exercise[] {
+export function getExercisesForDayType(
+  dayType: DayType,
+  exercises: Exercise[],
+  options?: { focusGroup?: string | null; minutesAvailable?: number | null }
+): Exercise[] {
   if (dayType === 'odmor') return [];
+  if (options?.minutesAvailable === 0) return [];
   const groups = MUSCLE_GROUPS_BY_TYPE[dayType];
-  const perGroupLimit = dayType === 'cijelo_tijelo' ? 1 : 2;
+
+  let perGroupLimit = dayType === 'cijelo_tijelo' ? 1 : 2;
+  if (options?.minutesAvailable != null) {
+    const minutesPerExercise = 12;
+    const totalSlots = Math.max(groups.length, Math.round(options.minutesAvailable / minutesPerExercise));
+    perGroupLimit = Math.max(1, Math.round(totalSlots / groups.length));
+  }
+
   const result: Exercise[] = [];
   for (const group of groups) {
     const matches = exercises.filter((e) => e.muscle_group === group);
-    result.push(...matches.slice(0, perGroupLimit));
+    const limit = options?.focusGroup && options.focusGroup === group ? perGroupLimit + 1 : perGroupLimit;
+    result.push(...matches.slice(0, limit));
   }
   return result;
 }

@@ -31,9 +31,11 @@ import {
 } from '@/db/queries';
 import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
 import { waterGoalMl } from '@/lib/calc';
-import { addDays, dayLabelHr, todayStr } from '@/lib/date';
+import { recommendedCreatineDoseG } from '@/lib/creatine';
+import { addDays, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
 import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
-import { DAY_TYPE_LABEL, getDayType, getExercisesForDayType } from '@/lib/split';
+import { cancelCreatineReminders, scheduleCreatineReminders } from '@/lib/notifications';
+import { DAY_TYPE_LABEL, FOCUS_GROUP_LABEL, getDayType, getExercisesForDayType } from '@/lib/split';
 import { ProgressBar } from '@/components/ProgressBar';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
@@ -55,13 +57,32 @@ export default function Home() {
   const [substitutions, setSubstitutions] = useState<Record<number, number>>({});
   const [creatineProduct, setCreatineProduct] = useState<CreatineRecommendation | null>(null);
   const [creatineTakenAt, setCreatineTakenAt] = useState<string | null>(null);
+  const [creatineEnabled, setCreatineEnabled] = useState(false);
+  const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
   const [scanningCreatine, setScanningCreatine] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [streak, setStreak] = useState<Streak>({ current: 0, activeToday: false });
   const [mealModalType, setMealModalType] = useState<MealType | null>(null);
+  const [focusGroup, setFocusGroup] = useState('');
+  const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    const [p, w, t, m, s, ex, productRaw, creatineLog, activityDates, subsRaw] = await Promise.all([
+    const [
+      p,
+      w,
+      t,
+      m,
+      s,
+      ex,
+      productRaw,
+      creatineLog,
+      activityDates,
+      subsRaw,
+      creatineEnabledRaw,
+      creatineStart,
+      focusRaw,
+      minutesRaw,
+    ] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
       getDailyTotals(db, date),
@@ -72,6 +93,10 @@ export default function Home() {
       getCreatineLogForDate(db, date),
       getActivityDates(db, 60),
       getSetting(db, `subs_${date}`),
+      getSetting(db, 'creatine_enabled'),
+      getSetting(db, 'creatine_start_date'),
+      getSetting(db, 'focus_muscle_group'),
+      getSetting(db, 'training_minutes_per_weekday'),
     ]);
     setProfile(p);
     setWater(w);
@@ -83,6 +108,25 @@ export default function Home() {
     setCreatineTakenAt(creatineLog?.time ?? null);
     setStreak(computeStreak(activityDates));
     setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
+    setCreatineEnabled(creatineEnabledRaw === '1');
+    setCreatineStartDate(creatineStart);
+    setFocusGroup(focusRaw ?? '');
+
+    const isTodayLoad = date === todayStr();
+    if (minutesRaw) {
+      const perWeekday: number[] = JSON.parse(minutesRaw);
+      setTrainingMinutes(perWeekday[dayOffsetInWeek(date)] ?? null);
+    } else {
+      setTrainingMinutes(null);
+    }
+
+    if (isTodayLoad && creatineEnabledRaw === '1' && !creatineLog) {
+      const existingIds = await getSetting(db, `creatine_reminder_ids_${date}`);
+      if (!existingIds) {
+        const ids = await scheduleCreatineReminders(12);
+        await setSetting(db, `creatine_reminder_ids_${date}`, JSON.stringify(ids));
+      }
+    }
   }, [db, date]);
 
   useFocusEffect(
@@ -135,7 +179,30 @@ export default function Home() {
       const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       await logCreatineTaken(db, date, time);
       setCreatineTakenAt(time);
+
+      const idsRaw = await getSetting(db, `creatine_reminder_ids_${date}`);
+      if (idsRaw) {
+        const ids: string[] = JSON.parse(idsRaw);
+        await cancelCreatineReminders(ids);
+      }
     }
+  }
+
+  async function handleEnableCreatine() {
+    await setSetting(db, 'creatine_enabled', '1');
+    if (!creatineStartDate) {
+      await setSetting(db, 'creatine_start_date', todayStr());
+    }
+    load();
+  }
+
+  async function handleDisableCreatine() {
+    await setSetting(db, 'creatine_enabled', '0');
+    const idsRaw = await getSetting(db, `creatine_reminder_ids_${date}`);
+    if (idsRaw) {
+      await cancelCreatineReminders(JSON.parse(idsRaw));
+    }
+    setCreatineEnabled(false);
   }
 
   if (!profile) return null;
@@ -146,9 +213,10 @@ export default function Home() {
   const extras = meals.filter((m) => m.type === 'uzina');
 
   const dayType = getDayType(profile.days_per_week, date);
-  const assigned = getExercisesForDayType(dayType, exercises).map(
-    (e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e
-  );
+  const assigned = getExercisesForDayType(dayType, exercises, {
+    focusGroup,
+    minutesAvailable: trainingMinutes,
+  }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e);
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -223,12 +291,30 @@ export default function Home() {
             <Ionicons name="flask" size={18} color="#8E5BC7" />
             <Text style={styles.cardTitle}>Kreatin</Text>
           </View>
-          {creatineProduct ? (
+          {!creatineEnabled ? (
             <>
-              <Text style={styles.cardValue}>
-                {creatineProduct.name} · {creatineProduct.dose_g} g
+              <Text style={styles.emptyText}>
+                Kreatin monohidrat je opcionalan, ali pomaže kod izgradnje mišićne mase i snage.
+                Želiš li ga početi pratiti (doza, podsjetnici, dnevni unos)?
               </Text>
-              <Text style={styles.emptyText}>{creatineProduct.timing_note}</Text>
+              <TouchableOpacity style={styles.waterBtn} onPress={handleEnableCreatine}>
+                <Text style={styles.waterBtnText}>Da, prati kreatin</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {creatineStartDate && (
+                <Text style={styles.emptyText}>Koristiš kreatin od {formatDateHr(creatineStartDate)}.</Text>
+              )}
+              <Text style={styles.cardValue}>
+                Preporučena doza: {recommendedCreatineDoseG(profile.weight_kg)} g/dan
+              </Text>
+              {creatineProduct && (
+                <Text style={styles.emptyText}>
+                  Prema skeniranom proizvodu ({creatineProduct.name}): {creatineProduct.dose_g} g ·{' '}
+                  {creatineProduct.timing_note}
+                </Text>
+              )}
               {isToday && (
                 <TouchableOpacity
                   style={[styles.waterBtn, creatineTakenAt && styles.creatineDoneBtn]}
@@ -239,23 +325,29 @@ export default function Home() {
                   </Text>
                 </TouchableOpacity>
               )}
+              {isToday && !creatineTakenAt && (
+                <Text style={styles.helperTextSmall}>
+                  Podsjetnik stiže svaki sat od 12h dok ne označiš da si popio/la.
+                </Text>
+              )}
+              <TouchableOpacity
+                style={styles.photoBtnSmall}
+                onPress={handleScanCreatine}
+                disabled={scanningCreatine}
+              >
+                {scanningCreatine ? (
+                  <ActivityIndicator color="#8E5BC7" />
+                ) : (
+                  <Text style={styles.photoBtnSmallText}>
+                    📷 {creatineProduct ? 'Skeniraj drugi proizvod' : 'Skeniraj proizvod (za točniju dozu)'}
+                  </Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.disableCreatineBtn} onPress={handleDisableCreatine}>
+                <Text style={styles.disableCreatineBtnText}>Prestani pratiti kreatin</Text>
+              </TouchableOpacity>
             </>
-          ) : (
-            <Text style={styles.emptyText}>Proizvod još nije skeniran.</Text>
           )}
-          <TouchableOpacity
-            style={styles.photoBtnSmall}
-            onPress={handleScanCreatine}
-            disabled={scanningCreatine}
-          >
-            {scanningCreatine ? (
-              <ActivityIndicator color="#8E5BC7" />
-            ) : (
-              <Text style={styles.photoBtnSmallText}>
-                📷 {creatineProduct ? 'Skeniraj drugi proizvod' : 'Skeniraj proizvod'}
-              </Text>
-            )}
-          </TouchableOpacity>
         </View>
 
         <View style={styles.card}>
@@ -325,6 +417,9 @@ export default function Home() {
             <Ionicons name="barbell" size={18} color="#1C2B23" />
             <Text style={styles.cardTitle}>Trening — {DAY_TYPE_LABEL[dayType]}</Text>
           </View>
+          {focusGroup !== '' && (
+            <Text style={styles.emptyText}>Fokus: {FOCUS_GROUP_LABEL[focusGroup]}</Text>
+          )}
           {assigned.length === 0 ? (
             <Text style={styles.emptyText}>Danas je planiran dan odmora.</Text>
           ) : (
@@ -419,6 +514,9 @@ const styles = StyleSheet.create({
   creatineDoneBtnText: { color: '#8E5BC7' },
   photoBtnSmall: { alignSelf: 'flex-start', marginTop: 2 },
   photoBtnSmallText: { color: '#8E5BC7', fontWeight: '700', fontSize: 13 },
+  helperTextSmall: { color: '#7A8B82', fontSize: 11, lineHeight: 15 },
+  disableCreatineBtn: { alignSelf: 'flex-start', marginTop: 4 },
+  disableCreatineBtnText: { color: '#C0392B', fontSize: 12, fontWeight: '600' },
   motivationCard: {
     backgroundColor: '#1C2B23',
     borderRadius: 14,

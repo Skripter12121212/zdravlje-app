@@ -31,7 +31,8 @@
           "photosPermission": "Aplikacija treba pristup galeriji za tjedne fotografije progresa.",
           "cameraPermission": "Aplikacija treba pristup kameri za fotografiranje tjednog progresa."
         }
-      ]
+      ],
+      "expo-notifications"
     ]
   }
 }
