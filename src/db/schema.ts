@@ -9,7 +9,7 @@ const SEED_EXERCISES: {
   increment_kg: number;
   equipment: ExerciseEquipment;
 }[] = [
-  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
+  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'klupa' },
   { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka' },
   { name: 'Mrtvo dizanje', muscle_group: 'Leđa', min_reps: 5, max_reps: 8, increment_kg: 2.5, equipment: 'sipka' },
   { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
@@ -30,6 +30,8 @@ const SEED_EXERCISES: {
   { name: 'Bočna daska', muscle_group: 'Trbuh', min_reps: 20, max_reps: 60, increment_kg: 0, equipment: 'tjelesna_tezina' },
   { name: 'Guma veslanje', muscle_group: 'Leđa', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma' },
   { name: 'Guma biceps pregib', muscle_group: 'Biceps', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma' },
+  { name: 'Francuski potisak na klupi', muscle_group: 'Triceps', min_reps: 8, max_reps: 15, increment_kg: 1, equipment: 'klupa' },
+  { name: 'Preskakanje vijače', muscle_group: 'Noge', min_reps: 50, max_reps: 150, increment_kg: 0, equipment: 'vijaca' },
 ];
 
 export async function initDb(db: SQLiteDatabase): Promise<void> {

@@ -42,21 +42,28 @@ export const EXERCISE_EQUIPMENT = [
   'bucice',
   'sipka',
   'sipka_za_zgibove',
+  'klupa',
+  'vijaca',
   'guma',
   'sprava',
 ] as const;
 export type ExerciseEquipment = (typeof EXERCISE_EQUIPMENT)[number];
 
-/** Oprema koju korisnik bira da ima kod kuće (tjelesna težina je uvijek dostupna, pa nije ponuđena za odabir). */
-export const HOME_EQUIPMENT = EXERCISE_EQUIPMENT.filter((e) => e !== 'tjelesna_tezina');
+/**
+ * Oprema koju korisnik bira da ima kod kuće (tjelesna težina je uvijek dostupna, pa nije ponuđena
+ * za odabir; sprave su strojevi iz teretane pa nema smisla da ih itko ima kod kuće).
+ */
+export const HOME_EQUIPMENT = EXERCISE_EQUIPMENT.filter((e) => e !== 'tjelesna_tezina' && e !== 'sprava');
 
 export const EXERCISE_EQUIPMENT_LABEL: Record<ExerciseEquipment, string> = {
   tjelesna_tezina: 'Tjelesna težina',
-  bucice: 'Bučice',
+  bucice: 'Podesive bučice',
   sipka: 'Šipka s utezima',
   sipka_za_zgibove: 'Šipka/prečka za zgibove',
+  klupa: 'Klupa za vježbanje (bench)',
+  vijaca: 'Vijača za preskakanje',
   guma: 'Guma za vježbanje (elastika)',
-  sprava: 'Sprave (npr. leg press, pregib nogu)',
+  sprava: 'Sprave u teretani (npr. leg press, pregib nogu)',
 };
 
 export interface Exercise {

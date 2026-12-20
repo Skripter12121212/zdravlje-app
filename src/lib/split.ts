@@ -28,7 +28,7 @@ export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Leđa: 'Leđa',
   Noge: 'Noge',
   Prsa: 'Prsa',
-  Trbuh: 'Trbuh i struk (uklj. "ljubavne ručke")',
+  Trbuh: 'Trbuh i struk (uklj. "ljubavne jastučiće")',
 };
 
 /** Raspored po danima u tjednu (0 = ponedjeljak ... 6 = nedjelja), ovisno o broju treninga tjedno. */
