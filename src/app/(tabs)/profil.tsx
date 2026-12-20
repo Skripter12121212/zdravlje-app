@@ -15,6 +15,7 @@ import { getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import { formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
+import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { ProfileForm } from '@/components/ProfileForm';
 import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type Profile } from '@/lib/types';
@@ -32,6 +33,9 @@ export default function ProfilScreen() {
   const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number[]>(DEFAULT_TRAINING_MINUTES);
   const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
+  const [equipmentDescription, setEquipmentDescription] = useState('');
+  const [recognizingEquipment, setRecognizingEquipment] = useState(false);
+  const [equipmentError, setEquipmentError] = useState('');
   const [trainingSaved, setTrainingSaved] = useState(false);
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
@@ -82,6 +86,23 @@ export default function ProfilScreen() {
       items.includes(item) ? items.filter((i) => i !== item) : [...items, item]
     );
   }
+
+  const handleRecognizeEquipment = async () => {
+    if (!equipmentDescription.trim()) return;
+    setRecognizingEquipment(true);
+    setEquipmentError('');
+    try {
+      const recognized = await recognizeHomeEquipment(db, equipmentDescription.trim());
+      setHomeEquipment((items) => Array.from(new Set([...items, ...recognized])));
+      if (recognized.length === 0) {
+        setEquipmentError('AI nije prepoznao nijednu opremu s popisa u tom opisu.');
+      }
+    } catch (e) {
+      setEquipmentError(e instanceof Error ? e.message : 'Prepoznavanje opreme nije uspjelo.');
+    } finally {
+      setRecognizingEquipment(false);
+    }
+  };
 
   function updateMinutesForDay(index: number, delta: number) {
     setTrainingMinutes((mins) =>
@@ -245,7 +266,28 @@ export default function ProfilScreen() {
               <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                 Oprema koju imaš kod kuće (tjelesna težina je uvijek dostupna)
               </Text>
-              <View style={styles.chipRow}>
+              <Text style={styles.helperText}>
+                Umjesto da klikaš ispod, možeš jednostavno opisati svojim riječima što imaš, pa neka
+                AI prepozna i označi odgovarajuće kategorije (i dalje možeš ručno ispraviti).
+              </Text>
+              <TextInput
+                style={[styles.input, styles.multiline]}
+                value={equipmentDescription}
+                onChangeText={setEquipmentDescription}
+                placeholder='npr. "imam podesive bučice do 20kg, traku za otpor i klupu"'
+                multiline
+              />
+              <TouchableOpacity
+                style={[styles.saveAiBtn, recognizingEquipment && styles.disableBtn, { marginTop: 8 }]}
+                onPress={handleRecognizeEquipment}
+                disabled={recognizingEquipment}
+              >
+                <Text style={styles.saveAiBtnText}>
+                  {recognizingEquipment ? 'Prepoznajem...' : 'Prepoznaj opremu (AI)'}
+                </Text>
+              </TouchableOpacity>
+              {equipmentError ? <Text style={styles.errorText}>{equipmentError}</Text> : null}
+              <View style={[styles.chipRow, { marginTop: 10 }]}>
                 {HOME_EQUIPMENT.map((item) => {
                   const active = homeEquipment.includes(item);
                   return (
@@ -346,6 +388,7 @@ const styles = StyleSheet.create({
   rowLabel: { color: '#4F6A5C' },
   rowValue: { color: '#1C2B23', fontWeight: '700' },
   warningText: { color: '#A15C1E', fontSize: 12, marginTop: 8, lineHeight: 17 },
+  errorText: { color: '#B3261E', fontSize: 12, marginTop: 6, lineHeight: 16 },
   fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
   input: {
     backgroundColor: '#F4F8F6',

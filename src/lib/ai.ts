@@ -1,5 +1,6 @@
 import { getSetting } from '@/db/queries';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { HOME_EQUIPMENT, type ExerciseEquipment } from '@/lib/types';
 
 const MODEL = 'gemini-2.5-flash';
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
@@ -171,4 +172,28 @@ export async function analyzeCreatineProduct(
     dose_g: Math.round(dose_g * 10) / 10,
     timing_note: String(parsed.timing_note ?? ''),
   };
+}
+
+/** Prepoznaje opremu za vježbanje iz slobodnog opisa (npr. "imam bučice do 20kg i traku za otpor"). */
+export async function recognizeHomeEquipment(
+  db: SQLiteDatabase,
+  description: string
+): Promise<ExerciseEquipment[]> {
+  const apiKey = await getSetting(db, 'gemini_api_key');
+  if (!apiKey) throw new MissingApiKeyError();
+
+  const prompt =
+    `Korisnik je svojim riječima opisao opremu za vježbanje koju ima kod kuće: "${description}". ` +
+    `Od sljedećeg popisa kategorija opreme: ${HOME_EQUIPMENT.join(', ')} - vrati samo one koje ` +
+    'jasno odgovaraju opisu (tjelesna težina nije u popisu jer je uvijek dostupna). Ne pogađaj ' +
+    'ono što nije spomenuto ili na što opis jasno ne upućuje.';
+
+  const parsed = await callGemini(apiKey, [{ text: prompt }], {
+    type: 'ARRAY',
+    items: { type: 'STRING', enum: [...HOME_EQUIPMENT] },
+  });
+
+  if (!Array.isArray(parsed)) throw new Error('AI odgovor nije bio lista.');
+  const allowed: readonly string[] = HOME_EQUIPMENT;
+  return parsed.filter((item): item is ExerciseEquipment => allowed.includes(item));
 }
