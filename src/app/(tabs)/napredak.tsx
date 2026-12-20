@@ -169,6 +169,7 @@ export default function Napredak() {
             <Text style={styles.modalTitle}>Novi check-in</Text>
 
             <TextInput
+              importantForAutofill="no"
               style={styles.input}
               placeholder="Kilaža (kg)"
               keyboardType="decimal-pad"
@@ -176,6 +177,7 @@ export default function Napredak() {
               onChangeText={setWeight}
             />
             <TextInput
+              importantForAutofill="no"
               style={styles.input}
               placeholder="Opseg struka (cm) — opcionalno"
               keyboardType="decimal-pad"
@@ -247,6 +249,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
+    color: '#1C2B23',
+    backgroundColor: '#fff',
   },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   photoThumb: { width: 56, height: 56, borderRadius: 10 },

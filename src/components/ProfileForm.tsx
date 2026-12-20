@@ -80,6 +80,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
     <View style={styles.container}>
       <Field label="Dob (godine)">
         <TextInput
+          importantForAutofill="no"
           style={styles.input}
           keyboardType="number-pad"
           value={age}
@@ -90,6 +91,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
 
       <Field label="Visina (cm)">
         <TextInput
+          importantForAutofill="no"
           style={styles.input}
           keyboardType="decimal-pad"
           value={height}
@@ -100,6 +102,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
 
       <Field label="Trenutna kilaža (kg)">
         <TextInput
+          importantForAutofill="no"
           style={styles.input}
           keyboardType="decimal-pad"
           value={weight}
@@ -140,6 +143,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
 
       <Field label="Ciljna kilaža (kg) — opcionalno">
         <TextInput
+          importantForAutofill="no"
           style={styles.input}
           keyboardType="decimal-pad"
           value={targetWeight}
@@ -150,6 +154,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
 
       <Field label="Ciljni datum — opcionalno (GGGG-MM-DD)">
         <TextInput
+          importantForAutofill="no"
           style={styles.input}
           value={targetDate}
           onChangeText={setTargetDate}
@@ -246,6 +251,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 16,
+    color: '#1C2B23',
     backgroundColor: '#fff',
   },
   segmented: { flexDirection: 'row', gap: 8 },

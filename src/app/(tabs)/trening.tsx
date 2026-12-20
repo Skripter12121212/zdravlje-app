@@ -152,6 +152,7 @@ export default function Trening() {
           <View style={styles.form}>
             <View style={styles.row}>
               <TextInput
+                importantForAutofill="no"
                 style={[styles.input, styles.third]}
                 placeholder="Kg"
                 keyboardType="decimal-pad"
@@ -159,6 +160,7 @@ export default function Trening() {
                 onChangeText={setWeight}
               />
               <TextInput
+                importantForAutofill="no"
                 style={[styles.input, styles.third]}
                 placeholder="Ponavljanja"
                 keyboardType="number-pad"
@@ -166,6 +168,7 @@ export default function Trening() {
                 onChangeText={setReps}
               />
               <TextInput
+                importantForAutofill="no"
                 style={[styles.input, styles.third]}
                 placeholder="RIR"
                 keyboardType="number-pad"
@@ -365,6 +368,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
+    color: '#1C2B23',
     backgroundColor: '#fff',
   },
   addBtn: { backgroundColor: '#2E7D5B', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },

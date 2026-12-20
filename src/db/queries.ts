@@ -346,3 +346,54 @@ export async function getWeeklyStats(
     workout_days: workoutDays?.days ?? 0,
   };
 }
+
+export interface DaySummary {
+  calories: number;
+  protein_g: number;
+  water_ml: number;
+  workout: boolean;
+}
+
+/** Zbrojeni dnevni podaci (obroci, voda, trening) za raspon datuma — za bojanje kalendara. */
+export async function getDailySummaries(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<Record<string, DaySummary>> {
+  const [meals, water, workouts] = await Promise.all([
+    db.getAllAsync<{ date: string; cal: number | null; prot: number | null }>(
+      'SELECT date, SUM(calories) as cal, SUM(protein_g) as prot FROM meals WHERE date BETWEEN ? AND ? GROUP BY date',
+      [fromDate, toDate]
+    ),
+    db.getAllAsync<{ date: string; total: number | null }>(
+      'SELECT date, SUM(amount_ml) as total FROM water_logs WHERE date BETWEEN ? AND ? GROUP BY date',
+      [fromDate, toDate]
+    ),
+    db.getAllAsync<{ date: string }>(
+      `SELECT DISTINCT ws.date as date FROM workout_sessions ws
+       JOIN workout_sets s ON s.session_id = ws.id
+       WHERE ws.date BETWEEN ? AND ?`,
+      [fromDate, toDate]
+    ),
+  ]);
+
+  const result: Record<string, DaySummary> = {};
+  const ensure = (date: string): DaySummary => {
+    if (!result[date]) result[date] = { calories: 0, protein_g: 0, water_ml: 0, workout: false };
+    return result[date];
+  };
+
+  for (const m of meals) {
+    const entry = ensure(m.date);
+    entry.calories = m.cal ?? 0;
+    entry.protein_g = m.prot ?? 0;
+  }
+  for (const w of water) {
+    ensure(w.date).water_ml = w.total ?? 0;
+  }
+  for (const w of workouts) {
+    ensure(w.date).workout = true;
+  }
+
+  return result;
+}

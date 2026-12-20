@@ -108,6 +108,7 @@ export default function Plan() {
             Koliko dana ovaj tjedan imaš vremena kuhati?
           </Text>
           <TextInput
+            importantForAutofill="no"
             style={styles.input}
             value={prepDays}
             onChangeText={setPrepDays}
@@ -210,6 +211,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     color: '#1C2B23',
+    fontSize: 15,
   },
   generateBtn: {
     backgroundColor: '#2E7D5B',

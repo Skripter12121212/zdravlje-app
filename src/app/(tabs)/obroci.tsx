@@ -97,6 +97,7 @@ export default function Obroci() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.form}>
         <TextInput
+          importantForAutofill="no"
           style={styles.input}
           placeholder="Naziv obroka"
           value={name}
@@ -104,6 +105,7 @@ export default function Obroci() {
         />
         <View style={styles.row}>
           <TextInput
+            importantForAutofill="no"
             style={[styles.input, styles.half]}
             placeholder="Kalorije"
             keyboardType="number-pad"
@@ -111,6 +113,7 @@ export default function Obroci() {
             onChangeText={setCalories}
           />
           <TextInput
+            importantForAutofill="no"
             style={[styles.input, styles.half]}
             placeholder="Proteini (g)"
             keyboardType="decimal-pad"
@@ -169,6 +172,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
+    color: '#1C2B23',
+    backgroundColor: '#fff',
   },
   addBtn: {
     backgroundColor: '#2E7D5B',

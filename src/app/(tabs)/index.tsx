@@ -33,6 +33,7 @@ import { waterGoalMl } from '@/lib/calc';
 import { addDays, dayLabelHr, todayStr } from '@/lib/date';
 import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
 import { ProgressBar } from '@/components/ProgressBar';
+import { CalendarPicker } from '@/components/CalendarPicker';
 import type { CreatineRecommendation } from '@/lib/ai';
 import type { Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
 
@@ -50,6 +51,7 @@ export default function Home() {
   const [creatineProduct, setCreatineProduct] = useState<CreatineRecommendation | null>(null);
   const [creatineTakenAt, setCreatineTakenAt] = useState<string | null>(null);
   const [scanningCreatine, setScanningCreatine] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [streak, setStreak] = useState<Streak>({ current: 0, activeToday: false });
 
   const load = useCallback(async () => {
@@ -138,7 +140,9 @@ export default function Home() {
         <TouchableOpacity style={styles.dayNavBtn} onPress={() => setDate((d) => addDays(d, -1))}>
           <Ionicons name="chevron-back" size={22} color="#1C2B23" />
         </TouchableOpacity>
-        <Text style={styles.dayLabel}>{dayLabelHr(date)}</Text>
+        <TouchableOpacity onPress={() => setCalendarOpen(true)}>
+          <Text style={styles.dayLabel}>{dayLabelHr(date)}</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.dayNavBtn} onPress={() => setDate((d) => addDays(d, 1))}>
           <Ionicons name="chevron-forward" size={22} color="#1C2B23" />
         </TouchableOpacity>
@@ -279,6 +283,16 @@ export default function Home() {
           )}
         </View>
       </ScrollView>
+
+      {profile && (
+        <CalendarPicker
+          visible={calendarOpen}
+          selectedDate={date}
+          profile={profile}
+          onSelect={setDate}
+          onClose={() => setCalendarOpen(false)}
+        />
+      )}
     </SafeAreaView>
   );
 }

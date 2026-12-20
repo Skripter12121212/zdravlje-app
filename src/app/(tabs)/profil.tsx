@@ -102,6 +102,7 @@ export default function ProfilScreen() {
           <Text style={styles.cardTitle}>AI i preference</Text>
           <Text style={styles.fieldLabel}>Gemini API ključ</Text>
           <TextInput
+            importantForAutofill="no"
             style={styles.input}
             value={apiKey}
             onChangeText={setApiKey}
@@ -117,6 +118,7 @@ export default function ProfilScreen() {
           </Text>
           <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Alergije / namirnice koje ne jedeš</Text>
           <TextInput
+            importantForAutofill="no"
             style={[styles.input, styles.multiline]}
             value={dislikes}
             onChangeText={setDislikes}
