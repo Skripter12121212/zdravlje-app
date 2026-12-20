@@ -17,11 +17,10 @@ const MUSCLE_GROUPS_BY_TYPE: Record<Exclude<DayType, 'odmor'>, string[]> = {
   cijelo_tijelo: ['Prsa', 'Noge', 'Leđa', 'Ramena', 'Trbuh'],
 };
 
-/** Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga. '' = bez posebnog fokusa. */
-export const FOCUS_GROUPS = ['', 'Guzica', 'Biceps', 'Triceps', 'Ramena', 'Leđa', 'Noge', 'Prsa', 'Trbuh'];
+/** Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga (može više odjednom). */
+export const FOCUS_GROUPS = ['Guzica', 'Biceps', 'Triceps', 'Ramena', 'Leđa', 'Noge', 'Prsa', 'Trbuh'];
 
 export const FOCUS_GROUP_LABEL: Record<string, string> = {
-  '': 'Bez posebnog fokusa',
   Guzica: 'Guzica',
   Biceps: 'Bicepsi',
   Triceps: 'Tricepsi',
@@ -29,7 +28,7 @@ export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Leđa: 'Leđa',
   Noge: 'Noge',
   Prsa: 'Prsa',
-  Trbuh: 'Trbuh',
+  Trbuh: 'Trbuh i struk (uklj. "ljubavne ručke")',
 };
 
 /** Raspored po danima u tjednu (0 = ponedjeljak ... 6 = nedjelja), ovisno o broju treninga tjedno. */
@@ -54,7 +53,7 @@ export function getDayType(daysPerWeek: number, dateStr: string): DayType {
 export function getExercisesForDayType(
   dayType: DayType,
   exercises: Exercise[],
-  options?: { focusGroup?: string | null; minutesAvailable?: number | null }
+  options?: { focusGroups?: string[] | null; minutesAvailable?: number | null }
 ): Exercise[] {
   if (dayType === 'odmor') return [];
   if (options?.minutesAvailable === 0) return [];
@@ -70,7 +69,7 @@ export function getExercisesForDayType(
   const result: Exercise[] = [];
   for (const group of groups) {
     const matches = exercises.filter((e) => e.muscle_group === group);
-    const limit = options?.focusGroup && options.focusGroup === group ? perGroupLimit + 1 : perGroupLimit;
+    const limit = options?.focusGroups?.includes(group) ? perGroupLimit + 1 : perGroupLimit;
     result.push(...matches.slice(0, limit));
   }
   return result;

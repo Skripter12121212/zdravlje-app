@@ -13,7 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
-import { formatDateHr } from '@/lib/date';
+import { formatDateHr, todayStr } from '@/lib/date';
+import { cancelCreatineReminders } from '@/lib/notifications';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { ProfileForm } from '@/components/ProfileForm';
 import type { Profile } from '@/lib/types';
@@ -28,17 +29,22 @@ export default function ProfilScreen() {
   const [apiKey, setApiKey] = useState('');
   const [dislikes, setDislikes] = useState('');
   const [aiSaved, setAiSaved] = useState(false);
-  const [focusGroup, setFocusGroup] = useState('');
+  const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number[]>(DEFAULT_TRAINING_MINUTES);
   const [trainingSaved, setTrainingSaved] = useState(false);
+  const [creatineEnabled, setCreatineEnabled] = useState(false);
+  const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setProfile(await getProfile(db));
     setApiKey((await getSetting(db, 'gemini_api_key')) ?? '');
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
-    setFocusGroup((await getSetting(db, 'focus_muscle_group')) ?? '');
+    const focusRaw = await getSetting(db, 'focus_muscle_groups');
+    setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
     const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
     setTrainingMinutes(minutesRaw ? JSON.parse(minutesRaw) : DEFAULT_TRAINING_MINUTES);
+    setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
+    setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
   }, [db]);
 
   useFocusEffect(
@@ -55,16 +61,39 @@ export default function ProfilScreen() {
   };
 
   const saveTrainingSettings = async () => {
-    await setSetting(db, 'focus_muscle_group', focusGroup);
+    await setSetting(db, 'focus_muscle_groups', JSON.stringify(focusGroups));
     await setSetting(db, 'training_minutes_per_weekday', JSON.stringify(trainingMinutes));
     setTrainingSaved(true);
     setTimeout(() => setTrainingSaved(false), 2000);
   };
 
+  function toggleFocusGroup(group: string) {
+    setFocusGroups((groups) =>
+      groups.includes(group) ? groups.filter((g) => g !== group) : [...groups, group]
+    );
+  }
+
   function updateMinutesForDay(index: number, delta: number) {
     setTrainingMinutes((mins) =>
       mins.map((m, i) => (i === index ? Math.max(0, Math.min(150, m + delta)) : m))
     );
+  }
+
+  async function handleToggleCreatineEnabled() {
+    if (creatineEnabled) {
+      await setSetting(db, 'creatine_enabled', '0');
+      const idsRaw = await getSetting(db, `creatine_reminder_ids_${todayStr()}`);
+      if (idsRaw) await cancelCreatineReminders(JSON.parse(idsRaw));
+      setCreatineEnabled(false);
+    } else {
+      await setSetting(db, 'creatine_enabled', '1');
+      if (!creatineStartDate) {
+        const start = todayStr();
+        await setSetting(db, 'creatine_start_date', start);
+        setCreatineStartDate(start);
+      }
+      setCreatineEnabled(true);
+    }
   }
 
   if (!profile) return null;
@@ -156,15 +185,17 @@ export default function ProfilScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Postavke treninga</Text>
-          <Text style={styles.fieldLabel}>Dodatni fokus (koji dio tijela želiš naglasiti)</Text>
+          <Text style={styles.fieldLabel}>
+            Dodatni fokus (dijelovi tijela koje želiš najviše naglasiti — možeš odabrati više)
+          </Text>
           <View style={styles.chipRow}>
             {FOCUS_GROUPS.map((g) => {
-              const active = g === focusGroup;
+              const active = focusGroups.includes(g);
               return (
                 <TouchableOpacity
-                  key={g || 'none'}
+                  key={g}
                   style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setFocusGroup(g)}
+                  onPress={() => toggleFocusGroup(g)}
                 >
                   <Text style={[styles.chipText, active && styles.chipTextActive]}>
                     {FOCUS_GROUP_LABEL[g]}
@@ -173,6 +204,12 @@ export default function ProfilScreen() {
               );
             })}
           </View>
+          <Text style={styles.helperText}>
+            Napomena: ciljani gubitak masnoće na jednom dijelu tijela (&bdquo;spot reduction&ldquo;) ne postoji —
+            mršavljenje dolazi od ukupnog kalorijskog deficita. Odabrani fokus znači da ti trening
+            daje dodatnu vježbu za taj dio tijela (jača i oblikuje mišić ispod), dok kalorijski cilj
+            u profilu i dalje vodi gubitak masnoće općenito.
+          </Text>
 
           <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
             Koliko dugo možeš vježbati pojedini dan (minute)
@@ -195,6 +232,27 @@ export default function ProfilScreen() {
 
           <TouchableOpacity style={styles.saveAiBtn} onPress={saveTrainingSettings}>
             <Text style={styles.saveAiBtnText}>{trainingSaved ? 'Spremljeno ✓' : 'Spremi postavke treninga'}</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Postavke kreatina</Text>
+          <Text style={styles.helperText}>
+            Kreatin je opcionalan. Kad ga uključiš, na Početnoj dobivaš preporučenu dozu, praćenje
+            od kada ga koristiš, satne podsjetnike za uzimanje (od 12h) i malo povećan cilj vode.
+          </Text>
+          {creatineEnabled && creatineStartDate && (
+            <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
+              Koristiš ga od {formatDateHr(creatineStartDate)}.
+            </Text>
+          )}
+          <TouchableOpacity
+            style={[styles.saveAiBtn, creatineEnabled && styles.disableBtn, { marginTop: 10 }]}
+            onPress={handleToggleCreatineEnabled}
+          >
+            <Text style={[styles.saveAiBtnText, creatineEnabled && styles.disableBtnText]}>
+              {creatineEnabled ? 'Prestani pratiti kreatin' : 'Uključi praćenje kreatina'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -268,6 +326,8 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   saveAiBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  disableBtn: { backgroundColor: '#FBEAEA' },
+  disableBtnText: { color: '#C0392B' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderWidth: 1,

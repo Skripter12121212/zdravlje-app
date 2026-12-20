@@ -130,8 +130,9 @@ function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineR
   };
 }
 
-export function waterGoalMl(weight_kg: number): number {
-  return Math.round((weight_kg * 35) / 50) * 50;
+export function waterGoalMl(weight_kg: number, creatineEnabled = false): number {
+  const base = Math.round((weight_kg * 35) / 50) * 50;
+  return creatineEnabled ? base + 500 : base;
 }
 
 export const LOCATION_LABEL: Record<Location, string> = {

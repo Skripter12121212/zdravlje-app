@@ -63,7 +63,7 @@ export default function Home() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [streak, setStreak] = useState<Streak>({ current: 0, activeToday: false });
   const [mealModalType, setMealModalType] = useState<MealType | null>(null);
-  const [focusGroup, setFocusGroup] = useState('');
+  const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -95,7 +95,7 @@ export default function Home() {
       getSetting(db, `subs_${date}`),
       getSetting(db, 'creatine_enabled'),
       getSetting(db, 'creatine_start_date'),
-      getSetting(db, 'focus_muscle_group'),
+      getSetting(db, 'focus_muscle_groups'),
       getSetting(db, 'training_minutes_per_weekday'),
     ]);
     setProfile(p);
@@ -110,7 +110,7 @@ export default function Home() {
     setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
     setCreatineEnabled(creatineEnabledRaw === '1');
     setCreatineStartDate(creatineStart);
-    setFocusGroup(focusRaw ?? '');
+    setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
 
     const isTodayLoad = date === todayStr();
     if (minutesRaw) {
@@ -188,33 +188,16 @@ export default function Home() {
     }
   }
 
-  async function handleEnableCreatine() {
-    await setSetting(db, 'creatine_enabled', '1');
-    if (!creatineStartDate) {
-      await setSetting(db, 'creatine_start_date', todayStr());
-    }
-    load();
-  }
-
-  async function handleDisableCreatine() {
-    await setSetting(db, 'creatine_enabled', '0');
-    const idsRaw = await getSetting(db, `creatine_reminder_ids_${date}`);
-    if (idsRaw) {
-      await cancelCreatineReminders(JSON.parse(idsRaw));
-    }
-    setCreatineEnabled(false);
-  }
-
   if (!profile) return null;
 
-  const waterGoal = waterGoalMl(profile.weight_kg);
+  const waterGoal = waterGoalMl(profile.weight_kg, creatineEnabled);
   const isToday = date === todayStr();
 
   const extras = meals.filter((m) => m.type === 'uzina');
 
   const dayType = getDayType(profile.days_per_week, date);
   const assigned = getExercisesForDayType(dayType, exercises, {
-    focusGroup,
+    focusGroups,
     minutesAvailable: trainingMinutes,
   }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e);
 
@@ -286,69 +269,55 @@ export default function Home() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="flask" size={18} color="#8E5BC7" />
-            <Text style={styles.cardTitle}>Kreatin</Text>
-          </View>
-          {!creatineEnabled ? (
-            <>
+        {creatineEnabled && (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="flask" size={18} color="#8E5BC7" />
+              <Text style={styles.cardTitle}>Kreatin</Text>
+            </View>
+            {creatineStartDate && (
+              <Text style={styles.emptyText}>Koristiš kreatin od {formatDateHr(creatineStartDate)}.</Text>
+            )}
+            <Text style={styles.cardValue}>
+              Preporučena doza: {recommendedCreatineDoseG(profile.weight_kg)} g/dan
+            </Text>
+            {creatineProduct && (
               <Text style={styles.emptyText}>
-                Kreatin monohidrat je opcionalan, ali pomaže kod izgradnje mišićne mase i snage.
-                Želiš li ga početi pratiti (doza, podsjetnici, dnevni unos)?
+                Prema skeniranom proizvodu ({creatineProduct.name}): {creatineProduct.dose_g} g ·{' '}
+                {creatineProduct.timing_note}
               </Text>
-              <TouchableOpacity style={styles.waterBtn} onPress={handleEnableCreatine}>
-                <Text style={styles.waterBtnText}>Da, prati kreatin</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              {creatineStartDate && (
-                <Text style={styles.emptyText}>Koristiš kreatin od {formatDateHr(creatineStartDate)}.</Text>
-              )}
-              <Text style={styles.cardValue}>
-                Preporučena doza: {recommendedCreatineDoseG(profile.weight_kg)} g/dan
-              </Text>
-              {creatineProduct && (
-                <Text style={styles.emptyText}>
-                  Prema skeniranom proizvodu ({creatineProduct.name}): {creatineProduct.dose_g} g ·{' '}
-                  {creatineProduct.timing_note}
-                </Text>
-              )}
-              {isToday && (
-                <TouchableOpacity
-                  style={[styles.waterBtn, creatineTakenAt && styles.creatineDoneBtn]}
-                  onPress={handleToggleCreatine}
-                >
-                  <Text style={[styles.waterBtnText, creatineTakenAt && styles.creatineDoneBtnText]}>
-                    {creatineTakenAt ? `Uzeto u ${creatineTakenAt} ✓` : 'Označi uzeto danas'}
-                  </Text>
-                </TouchableOpacity>
-              )}
-              {isToday && !creatineTakenAt && (
-                <Text style={styles.helperTextSmall}>
-                  Podsjetnik stiže svaki sat od 12h dok ne označiš da si popio/la.
-                </Text>
-              )}
+            )}
+            {isToday && (
               <TouchableOpacity
-                style={styles.photoBtnSmall}
-                onPress={handleScanCreatine}
-                disabled={scanningCreatine}
+                style={[styles.waterBtn, creatineTakenAt && styles.creatineDoneBtn]}
+                onPress={handleToggleCreatine}
               >
-                {scanningCreatine ? (
-                  <ActivityIndicator color="#8E5BC7" />
-                ) : (
-                  <Text style={styles.photoBtnSmallText}>
-                    📷 {creatineProduct ? 'Skeniraj drugi proizvod' : 'Skeniraj proizvod (za točniju dozu)'}
-                  </Text>
-                )}
+                <Text style={[styles.waterBtnText, creatineTakenAt && styles.creatineDoneBtnText]}>
+                  {creatineTakenAt ? `Uzeto u ${creatineTakenAt} ✓` : 'Označi uzeto danas'}
+                </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.disableCreatineBtn} onPress={handleDisableCreatine}>
-                <Text style={styles.disableCreatineBtnText}>Prestani pratiti kreatin</Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
+            )}
+            {isToday && !creatineTakenAt && (
+              <Text style={styles.helperTextSmall}>
+                Podsjetnik stiže svaki sat od 12h dok ne označiš da si popio/la.
+              </Text>
+            )}
+            <TouchableOpacity
+              style={styles.photoBtnSmall}
+              onPress={handleScanCreatine}
+              disabled={scanningCreatine}
+            >
+              {scanningCreatine ? (
+                <ActivityIndicator color="#8E5BC7" />
+              ) : (
+                <Text style={styles.photoBtnSmallText}>
+                  📷 {creatineProduct ? 'Skeniraj drugi proizvod' : 'Skeniraj proizvod (za točniju dozu)'}
+                </Text>
+              )}
+            </TouchableOpacity>
+            <Text style={styles.helperTextSmall}>Postavke kreatina mijenjaš u Profilu.</Text>
+          </View>
+        )}
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -417,8 +386,10 @@ export default function Home() {
             <Ionicons name="barbell" size={18} color="#1C2B23" />
             <Text style={styles.cardTitle}>Trening — {DAY_TYPE_LABEL[dayType]}</Text>
           </View>
-          {focusGroup !== '' && (
-            <Text style={styles.emptyText}>Fokus: {FOCUS_GROUP_LABEL[focusGroup]}</Text>
+          {focusGroups.length > 0 && (
+            <Text style={styles.emptyText}>
+              Fokus: {focusGroups.map((g) => FOCUS_GROUP_LABEL[g]).join(', ')}
+            </Text>
           )}
           {assigned.length === 0 ? (
             <Text style={styles.emptyText}>Danas je planiran dan odmora.</Text>

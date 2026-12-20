@@ -36,7 +36,7 @@ export default function Trening() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [substitutions, setSubstitutions] = useState<Record<number, number>>({});
-  const [focusGroup, setFocusGroup] = useState('');
+  const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [subsModalFor, setSubsModalFor] = useState<Exercise | null>(null);
@@ -59,10 +59,10 @@ export default function Trening() {
     setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
 
     const [focusRaw, minutesRaw] = await Promise.all([
-      getSetting(db, 'focus_muscle_group'),
+      getSetting(db, 'focus_muscle_groups'),
       getSetting(db, 'training_minutes_per_weekday'),
     ]);
-    setFocusGroup(focusRaw ?? '');
+    setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
     if (minutesRaw) {
       const perWeekday: number[] = JSON.parse(minutesRaw);
       setTrainingMinutes(perWeekday[dayOffsetInWeek(date)] ?? null);
@@ -127,7 +127,7 @@ export default function Trening() {
 
   const dayType = profile ? getDayType(profile.days_per_week, date) : 'odmor';
   const assigned = profile
-    ? getExercisesForDayType(dayType, exercises, { focusGroup, minutesAvailable: trainingMinutes }).map(
+    ? getExercisesForDayType(dayType, exercises, { focusGroups, minutesAvailable: trainingMinutes }).map(
         (e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e
       )
     : [];
@@ -238,8 +238,10 @@ export default function Trening() {
         ListHeaderComponent={
           <View style={styles.splitHeader}>
             <Text style={styles.splitTitle}>{DAY_TYPE_LABEL[dayType]}</Text>
-            {focusGroup !== '' && (
-              <Text style={styles.empty}>Fokus: {FOCUS_GROUP_LABEL[focusGroup]}</Text>
+            {focusGroups.length > 0 && (
+              <Text style={styles.empty}>
+                Fokus: {focusGroups.map((g) => FOCUS_GROUP_LABEL[g]).join(', ')}
+              </Text>
             )}
             {dayType === 'odmor' && (
               <Text style={styles.empty}>Danas je planiran dan odmora.</Text>
