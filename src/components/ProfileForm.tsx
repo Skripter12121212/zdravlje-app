@@ -23,6 +23,10 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
   const [goal, setGoal] = useState<Goal>(initial?.goal ?? 'mrsavljenje');
   const [location, setLocation] = useState<Location>(initial?.location ?? 'teretana');
   const [daysPerWeek, setDaysPerWeek] = useState(initial?.days_per_week ?? 3);
+  const [targetWeight, setTargetWeight] = useState(
+    initial?.target_weight_kg ? String(initial.target_weight_kg) : ''
+  );
+  const [targetDate, setTargetDate] = useState(initial?.target_date ?? '');
 
   const parsedAge = parseInt(age, 10);
   const parsedHeight = parseFloat(height);
@@ -36,6 +40,11 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
     Number.isFinite(parsedWeight) &&
     parsedWeight > 0;
 
+  const parsedTargetWeight = parseFloat(targetWeight);
+  const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(targetDate) && new Date(targetDate) > new Date();
+  const hasTarget = targetWeight.trim() !== '' && targetDate.trim() !== '';
+  const targetValid = !hasTarget || (Number.isFinite(parsedTargetWeight) && parsedTargetWeight > 0 && dateValid);
+
   const preview = useMemo(() => {
     if (!valid) return null;
     return calculateTargets({
@@ -45,11 +54,13 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
       sex,
       goal,
       days_per_week: daysPerWeek,
+      target_weight_kg: hasTarget && targetValid ? parsedTargetWeight : null,
+      target_date: hasTarget && targetValid ? targetDate : null,
     });
-  }, [valid, parsedAge, parsedHeight, parsedWeight, sex, goal, daysPerWeek]);
+  }, [valid, parsedAge, parsedHeight, parsedWeight, sex, goal, daysPerWeek, hasTarget, targetValid, parsedTargetWeight, targetDate]);
 
   function handleSubmit() {
-    if (!valid || !preview) return;
+    if (!valid || !preview || !targetValid) return;
     onSubmit({
       age: parsedAge,
       height_cm: parsedHeight,
@@ -58,6 +69,8 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
       goal,
       location,
       days_per_week: daysPerWeek,
+      target_weight_kg: hasTarget ? parsedTargetWeight : null,
+      target_date: hasTarget ? targetDate : null,
       calorie_target: preview.calorie_target,
       protein_target_g: preview.protein_target_g,
     });
@@ -125,6 +138,30 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
         </View>
       </Field>
 
+      <Field label="Ciljna kilaža (kg) — opcionalno">
+        <TextInput
+          style={styles.input}
+          keyboardType="decimal-pad"
+          value={targetWeight}
+          onChangeText={setTargetWeight}
+          placeholder="npr. 80"
+        />
+      </Field>
+
+      <Field label="Ciljni datum — opcionalno (GGGG-MM-DD)">
+        <TextInput
+          style={styles.input}
+          value={targetDate}
+          onChangeText={setTargetDate}
+          placeholder="npr. 2026-06-01"
+        />
+        {hasTarget && !targetValid && (
+          <Text style={styles.errorText}>
+            Provjeri format datuma (GGGG-MM-DD) i da je u budućnosti, i da je kilaža broj veći od 0.
+          </Text>
+        )}
+      </Field>
+
       {preview && (
         <View style={styles.previewBox}>
           <Text style={styles.previewTitle}>Izračunati dnevni ciljevi</Text>
@@ -133,13 +170,26 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           <Text style={styles.previewHint}>
             BMR {preview.bmr} kcal · TDEE {preview.tdee} kcal
           </Text>
+          {preview.weekly_rate_kg !== null && (
+            <Text style={styles.previewLine}>
+              Potrebna stopa: {preview.weekly_rate_kg > 0 ? '+' : ''}
+              {preview.weekly_rate_kg} kg/tjedno
+            </Text>
+          )}
+          {preview.unsafe_deadline && (
+            <Text style={styles.warningText}>
+              Zadani rok je prebrz za sigurno postizanje cilja (mršavljenje najviše ~1%, mišićna
+              masa ~0,5% tjelesne težine tjedno). Kalorije su prilagođene na sigurnu stopu
+              {preview.realistic_date ? ` — realniji datum bio bi oko ${preview.realistic_date}.` : '.'}
+            </Text>
+          )}
         </View>
       )}
 
       <TouchableOpacity
-        style={[styles.submitBtn, !valid && styles.submitBtnDisabled]}
+        style={[styles.submitBtn, (!valid || !targetValid) && styles.submitBtnDisabled]}
         onPress={handleSubmit}
-        disabled={!valid}
+        disabled={!valid || !targetValid}
       >
         <Text style={styles.submitBtnText}>{submitLabel}</Text>
       </TouchableOpacity>
@@ -231,6 +281,8 @@ const styles = StyleSheet.create({
   previewTitle: { fontWeight: '700', marginBottom: 6, color: '#1C2B23' },
   previewLine: { fontSize: 15, color: '#1C2B23' },
   previewHint: { fontSize: 12, color: '#4F6A5C', marginTop: 6 },
+  errorText: { color: '#C0392B', fontSize: 12, marginTop: 6 },
+  warningText: { color: '#A15C1E', fontSize: 12, marginTop: 10, lineHeight: 17 },
   submitBtn: {
     backgroundColor: '#2E7D5B',
     borderRadius: 12,

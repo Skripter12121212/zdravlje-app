@@ -117,4 +117,19 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       }
     });
   }
+
+  await migrateProfileTable(db);
+}
+
+/** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
+async function migrateProfileTable(db: SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(profile)');
+  const names = new Set(columns.map((c) => c.name));
+
+  if (!names.has('target_weight_kg')) {
+    await db.execAsync('ALTER TABLE profile ADD COLUMN target_weight_kg REAL');
+  }
+  if (!names.has('target_date')) {
+    await db.execAsync('ALTER TABLE profile ADD COLUMN target_date TEXT');
+  }
 }

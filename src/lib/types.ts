@@ -11,6 +11,8 @@ export interface Profile {
   goal: Goal;
   location: Location;
   days_per_week: number;
+  target_weight_kg: number | null;
+  target_date: string | null;
   calorie_target: number;
   protein_target_g: number;
   created_at: string;

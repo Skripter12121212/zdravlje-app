@@ -4,7 +4,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getProfile, saveProfile } from '@/db/queries';
-import { GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
+import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
+import { formatDateHr } from '@/lib/date';
 import { ProfileForm } from '@/components/ProfileForm';
 import type { Profile } from '@/lib/types';
 
@@ -43,6 +44,39 @@ export default function ProfilScreen() {
           <Row label="Kalorije" value={`${profile.calorie_target} kcal`} />
           <Row label="Proteini" value={`${profile.protein_target_g} g`} />
         </View>
+
+        {profile.target_weight_kg && profile.target_date && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Cilj s rokom</Text>
+            <Row label="Ciljna kilaža" value={`${profile.target_weight_kg} kg`} />
+            <Row label="Ciljni datum" value={formatDateHr(profile.target_date)} />
+            {(() => {
+              const calc = calculateTargets({
+                age: profile.age,
+                height_cm: profile.height_cm,
+                weight_kg: profile.weight_kg,
+                sex: profile.sex,
+                goal: profile.goal,
+                days_per_week: profile.days_per_week,
+                target_weight_kg: profile.target_weight_kg,
+                target_date: profile.target_date,
+              });
+              return (
+                <>
+                  {calc.weekly_rate_kg !== null && (
+                    <Row label="Tempo" value={`${calc.weekly_rate_kg > 0 ? '+' : ''}${calc.weekly_rate_kg} kg/tjedno`} />
+                  )}
+                  {calc.unsafe_deadline && (
+                    <Text style={styles.warningText}>
+                      Rok je prebrz za sigurnu stopu — kalorije su prilagođene na sigurniji tempo
+                      {calc.realistic_date ? `, realniji datum: ${formatDateHr(calc.realistic_date)}.` : '.'}
+                    </Text>
+                  )}
+                </>
+              );
+            })()}
+          </View>
+        )}
 
         <TouchableOpacity style={styles.editBtn} onPress={() => setEditing(true)}>
           <Text style={styles.editBtnText}>Uredi profil</Text>
@@ -95,6 +129,7 @@ const styles = StyleSheet.create({
   },
   rowLabel: { color: '#4F6A5C' },
   rowValue: { color: '#1C2B23', fontWeight: '700' },
+  warningText: { color: '#A15C1E', fontSize: 12, marginTop: 8, lineHeight: 17 },
   editBtn: { backgroundColor: '#2E7D5B', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   editBtnText: { color: '#fff', fontWeight: '700' },
   modalTitle: { fontSize: 22, fontWeight: '800', color: '#1C2B23', marginBottom: 10 },

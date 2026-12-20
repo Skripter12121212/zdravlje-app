@@ -7,6 +7,8 @@ export interface CalorieInput {
   sex: Sex;
   goal: Goal;
   days_per_week: number;
+  target_weight_kg?: number | null;
+  target_date?: string | null;
 }
 
 export interface CalorieResult {
@@ -14,6 +16,20 @@ export interface CalorieResult {
   tdee: number;
   calorie_target: number;
   protein_target_g: number;
+  /** Tjedna stopa promjene kilaže potrebna za zadani rok (kg/tjedan), ako je rok zadan. */
+  weekly_rate_kg: number | null;
+  /** Je li traženi rok prebrz/nerealan prema sigurnosnim granicama. */
+  unsafe_deadline: boolean;
+  /** Najraniji realan datum uz sigurnu stopu, ako je zadani rok nerealan. */
+  realistic_date: string | null;
+}
+
+/** Približna energetska gustoća promjene tjelesne mase. */
+const KCAL_PER_KG = 7700;
+
+/** Sigurna gornja granica tjedne promjene kilaže, kao % trenutne tjelesne mase. */
+function safeWeeklyPct(losing: boolean): number {
+  return losing ? 1.0 : 0.5;
 }
 
 /** Mifflin-St Jeor */
@@ -39,18 +55,78 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
   const bmr = calculateBmr(input);
   const tdee = bmr * activityFactor(input.days_per_week);
 
+  const protein_target_g = input.weight_kg * proteinPerKg(input.goal);
+
+  if (input.target_weight_kg && input.target_date) {
+    const deadline = calculateDeadlineCalories(input, tdee);
+    return {
+      bmr: Math.round(bmr),
+      tdee: Math.round(tdee),
+      calorie_target: Math.round(deadline.calorie_target),
+      protein_target_g: Math.round(protein_target_g),
+      weekly_rate_kg: deadline.weekly_rate_kg,
+      unsafe_deadline: deadline.unsafe_deadline,
+      realistic_date: deadline.realistic_date,
+    };
+  }
+
   let calorie_target = tdee;
   if (input.goal === 'mrsavljenje') calorie_target = tdee - 450;
   else if (input.goal === 'misicna_masa') calorie_target = tdee + 250;
   else calorie_target = tdee - 100;
-
-  const protein_target_g = input.weight_kg * proteinPerKg(input.goal);
 
   return {
     bmr: Math.round(bmr),
     tdee: Math.round(tdee),
     calorie_target: Math.round(calorie_target),
     protein_target_g: Math.round(protein_target_g),
+    weekly_rate_kg: null,
+    unsafe_deadline: false,
+    realistic_date: null,
+  };
+}
+
+interface DeadlineResult {
+  calorie_target: number;
+  weekly_rate_kg: number;
+  unsafe_deadline: boolean;
+  realistic_date: string | null;
+}
+
+function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineResult {
+  const targetWeight = input.target_weight_kg!;
+  const targetDate = new Date(`${input.target_date}T00:00:00`);
+  const today = new Date();
+  const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+  const weeksAvailable = Math.max((targetDate.getTime() - today.getTime()) / msPerWeek, 0.1);
+
+  const weightDeltaKg = targetWeight - input.weight_kg;
+  const losing = weightDeltaKg < 0;
+  const requestedWeeklyKg = weightDeltaKg / weeksAvailable;
+  const requestedWeeklyPct = (Math.abs(requestedWeeklyKg) / input.weight_kg) * 100;
+
+  const maxSafePct = safeWeeklyPct(losing);
+  const unsafe_deadline = requestedWeeklyPct > maxSafePct;
+
+  const appliedWeeklyKg = unsafe_deadline
+    ? (losing ? -1 : 1) * (maxSafePct / 100) * input.weight_kg
+    : requestedWeeklyKg;
+
+  const dailyKcalDelta = (appliedWeeklyKg * KCAL_PER_KG) / 7;
+  const calorie_target = tdee + dailyKcalDelta;
+
+  let realistic_date: string | null = null;
+  if (unsafe_deadline && appliedWeeklyKg !== 0) {
+    const realisticWeeks = Math.abs(weightDeltaKg / appliedWeeklyKg);
+    const realisticMs = today.getTime() + realisticWeeks * msPerWeek;
+    realistic_date = new Date(realisticMs).toISOString().slice(0, 10);
+  }
+
+  return {
+    calorie_target,
+    weekly_rate_kg: Math.round(appliedWeeklyKg * 100) / 100,
+    unsafe_deadline,
+    realistic_date,
   };
 }
 
