@@ -19,13 +19,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="obroci"
-        options={{
-          title: 'Obroci',
-          tabBarIcon: ({ color, size }) => <Ionicons name="restaurant" size={size} color={color as string} />,
-        }}
-      />
-      <Tabs.Screen
         name="plan"
         options={{
           title: 'Plan',
@@ -35,8 +28,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="trening"
         options={{
+          href: null,
           title: 'Trening',
-          tabBarIcon: ({ color, size }) => <Ionicons name="barbell" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen

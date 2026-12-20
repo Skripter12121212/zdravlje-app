@@ -1,6 +1,15 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { nowIso } from '@/lib/date';
-import type { CheckIn, Exercise, Meal, MealPlan, MealPlanData, Profile, WorkoutSet } from '@/lib/types';
+import type {
+  CheckIn,
+  Exercise,
+  Meal,
+  MealPlan,
+  MealPlanData,
+  MealType,
+  Profile,
+  WorkoutSet,
+} from '@/lib/types';
 
 // ---- Profil ----
 
@@ -81,11 +90,18 @@ export async function getMealsForDate(db: SQLiteDatabase, date: string): Promise
 
 export async function addMeal(
   db: SQLiteDatabase,
-  meal: { date: string; time: string; name: string; calories: number; protein_g: number }
+  meal: {
+    date: string;
+    time: string;
+    name: string;
+    calories: number;
+    protein_g: number;
+    type: MealType;
+  }
 ): Promise<void> {
   await db.runAsync(
-    'INSERT INTO meals (date, time, name, calories, protein_g, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [meal.date, meal.time, meal.name, meal.calories, meal.protein_g, nowIso()]
+    'INSERT INTO meals (date, time, name, calories, protein_g, type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [meal.date, meal.time, meal.name, meal.calories, meal.protein_g, meal.type, nowIso()]
   );
 }
 

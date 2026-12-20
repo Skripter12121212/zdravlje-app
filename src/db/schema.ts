@@ -57,6 +57,7 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       name TEXT NOT NULL,
       calories INTEGER NOT NULL,
       protein_g REAL NOT NULL,
+      type TEXT NOT NULL DEFAULT 'uzina',
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_meals_date ON meals(date);
@@ -138,6 +139,7 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
   }
 
   await migrateProfileTable(db);
+  await migrateMealsTable(db);
 }
 
 /** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
@@ -150,5 +152,15 @@ async function migrateProfileTable(db: SQLiteDatabase): Promise<void> {
   }
   if (!names.has('target_date')) {
     await db.execAsync('ALTER TABLE profile ADD COLUMN target_date TEXT');
+  }
+}
+
+/** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
+async function migrateMealsTable(db: SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(meals)');
+  const names = new Set(columns.map((c) => c.name));
+
+  if (!names.has('type')) {
+    await db.execAsync("ALTER TABLE meals ADD COLUMN type TEXT NOT NULL DEFAULT 'uzina'");
   }
 }

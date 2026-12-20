@@ -33,6 +33,7 @@ export interface Meal {
   name: string;
   calories: number;
   protein_g: number;
+  type: MealType;
   created_at: string;
 }
 

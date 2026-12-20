@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -202,6 +202,11 @@ export default function Trening() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <TouchableOpacity style={styles.topBackRow} onPress={() => router.navigate('/')}>
+        <Ionicons name="chevron-back" size={20} color="#2E7D5B" />
+        <Text style={styles.backText}>Natrag na Početnu</Text>
+      </TouchableOpacity>
+
       <View style={styles.dayNav}>
         <TouchableOpacity onPress={() => setDate((d) => addDays(d, -1))}>
           <Ionicons name="chevron-back" size={22} color="#2E7D5B" />
@@ -334,6 +339,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4F8F6' },
   header: { padding: 20, paddingBottom: 10 },
   backRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  topBackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
   backText: { color: '#2E7D5B', fontWeight: '700', marginLeft: 4 },
   exerciseTitle: { fontSize: 20, fontWeight: '800', color: '#1C2B23' },
   dayNav: {

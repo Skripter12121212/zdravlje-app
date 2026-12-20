@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addWater,
+  deleteMeal,
   getActivityDates,
   getCreatineLogForDate,
   getDailyTotals,
@@ -32,12 +33,15 @@ import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
 import { waterGoalMl } from '@/lib/calc';
 import { addDays, dayLabelHr, todayStr } from '@/lib/date';
 import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
+import { DAY_TYPE_LABEL, getDayType, getExercisesForDayType } from '@/lib/split';
 import { ProgressBar } from '@/components/ProgressBar';
 import { CalendarPicker } from '@/components/CalendarPicker';
+import { AddMealModal } from '@/components/AddMealModal';
 import type { CreatineRecommendation } from '@/lib/ai';
-import type { Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
+import { MEAL_TYPE_LABEL, type Exercise, type Meal, type MealType, type Profile, type WorkoutSet } from '@/lib/types';
 
 const WATER_STEP = 250;
+const MAIN_MEAL_TYPES: MealType[] = ['dorucak', 'rucak', 'vecera'];
 
 export default function Home() {
   const db = useSQLiteContext();
@@ -48,14 +52,16 @@ export default function Home() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [substitutions, setSubstitutions] = useState<Record<number, number>>({});
   const [creatineProduct, setCreatineProduct] = useState<CreatineRecommendation | null>(null);
   const [creatineTakenAt, setCreatineTakenAt] = useState<string | null>(null);
   const [scanningCreatine, setScanningCreatine] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [streak, setStreak] = useState<Streak>({ current: 0, activeToday: false });
+  const [mealModalType, setMealModalType] = useState<MealType | null>(null);
 
   const load = useCallback(async () => {
-    const [p, w, t, m, s, ex, productRaw, creatineLog, activityDates] = await Promise.all([
+    const [p, w, t, m, s, ex, productRaw, creatineLog, activityDates, subsRaw] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
       getDailyTotals(db, date),
@@ -65,6 +71,7 @@ export default function Home() {
       getSetting(db, 'creatine_product'),
       getCreatineLogForDate(db, date),
       getActivityDates(db, 60),
+      getSetting(db, `subs_${date}`),
     ]);
     setProfile(p);
     setWater(w);
@@ -75,6 +82,7 @@ export default function Home() {
     setCreatineProduct(productRaw ? JSON.parse(productRaw) : null);
     setCreatineTakenAt(creatineLog?.time ?? null);
     setStreak(computeStreak(activityDates));
+    setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
   }, [db, date]);
 
   useFocusEffect(
@@ -86,6 +94,11 @@ export default function Home() {
   async function handleAddWater() {
     await addWater(db, date, WATER_STEP);
     setWater((w) => w + WATER_STEP);
+  }
+
+  async function handleDeleteMeal(id: number) {
+    await deleteMeal(db, id);
+    load();
   }
 
   async function handleScanCreatine() {
@@ -130,9 +143,12 @@ export default function Home() {
   const waterGoal = waterGoalMl(profile.weight_kg);
   const isToday = date === todayStr();
 
-  const exercisesInSession = Array.from(new Set(sets.map((s) => s.exercise_id)))
-    .map((id) => exercises.find((e) => e.id === id))
-    .filter((e): e is Exercise => !!e);
+  const extras = meals.filter((m) => m.type === 'uzina');
+
+  const dayType = getDayType(profile.days_per_week, date);
+  const assigned = getExercisesForDayType(dayType, exercises).map(
+    (e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -245,41 +261,92 @@ export default function Home() {
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Ionicons name="restaurant" size={18} color="#1C2B23" />
-            <Text style={styles.cardTitle}>Obroci ({meals.length})</Text>
+            <Text style={styles.cardTitle}>Obroci</Text>
           </View>
-          {meals.length === 0 ? (
-            <Text style={styles.emptyText}>Nema unesenih obroka za ovaj dan.</Text>
-          ) : (
-            meals.map((m) => (
-              <View key={m.id} style={styles.listRow}>
-                <Text style={styles.listRowTitle}>{m.name}</Text>
-                <Text style={styles.listRowMeta}>
-                  {m.time} · {m.calories} kcal · {m.protein_g} g proteina
-                </Text>
+
+          {MAIN_MEAL_TYPES.map((type) => {
+            const entries = meals.filter((m) => m.type === type);
+            return (
+              <View key={type} style={styles.mealSlot}>
+                <Text style={styles.mealSlotLabel}>{MEAL_TYPE_LABEL[type]}</Text>
+                {entries.length === 0 ? (
+                  <Text style={styles.emptyText}>Nije uneseno.</Text>
+                ) : (
+                  entries.map((m) => (
+                    <View key={m.id} style={styles.listRow}>
+                      <View style={styles.listRowMain}>
+                        <Text style={styles.listRowTitle}>{m.name}</Text>
+                        <Text style={styles.listRowMeta}>
+                          {m.calories} kcal · {m.protein_g} g proteina
+                        </Text>
+                      </View>
+                      <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
+                        <Text style={styles.deleteBtn}>Obriši</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))
+                )}
+                <TouchableOpacity style={styles.addMealBtn} onPress={() => setMealModalType(type)}>
+                  <Text style={styles.addMealBtnText}>
+                    + Dodaj {entries.length > 0 ? 'još' : MEAL_TYPE_LABEL[type].toLowerCase()}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            ))
+            );
+          })}
+
+          {extras.length > 0 && (
+            <View style={styles.mealSlot}>
+              <Text style={styles.mealSlotLabel}>Dodatno pojedeno</Text>
+              {extras.map((m) => (
+                <View key={m.id} style={styles.listRow}>
+                  <View style={styles.listRowMain}>
+                    <Text style={styles.listRowTitle}>{m.name}</Text>
+                    <Text style={styles.listRowMeta}>
+                      {m.calories} kcal · {m.protein_g} g proteina
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
+                    <Text style={styles.deleteBtn}>Obriši</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
           )}
+
+          <TouchableOpacity style={styles.addExtraBtn} onPress={() => setMealModalType('uzina')}>
+            <Ionicons name="add-circle" size={18} color="#2E7D5B" />
+            <Text style={styles.addExtraBtnText}>Pojeo/la sam još nešto</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Ionicons name="barbell" size={18} color="#1C2B23" />
-            <Text style={styles.cardTitle}>Trening ({exercisesInSession.length} vježbi)</Text>
+            <Text style={styles.cardTitle}>Trening — {DAY_TYPE_LABEL[dayType]}</Text>
           </View>
-          {exercisesInSession.length === 0 ? (
-            <Text style={styles.emptyText}>Nema unesenog treninga za ovaj dan.</Text>
+          {assigned.length === 0 ? (
+            <Text style={styles.emptyText}>Danas je planiran dan odmora.</Text>
           ) : (
-            exercisesInSession.map((ex) => {
-              const exSets = sets.filter((s) => s.exercise_id === ex.id);
+            assigned.map((ex) => {
+              const doneSets = sets.filter((s) => s.exercise_id === ex.id).length;
               return (
                 <View key={ex.id} style={styles.listRow}>
-                  <Text style={styles.listRowTitle}>{ex.name}</Text>
-                  <Text style={styles.listRowMeta}>
-                    {exSets.map((s) => `${s.weight_kg}kg×${s.reps}`).join(', ')}
-                  </Text>
+                  <View style={styles.listRowMain}>
+                    <Text style={styles.listRowTitle}>{ex.name}</Text>
+                    <Text style={styles.listRowMeta}>
+                      {ex.muscle_group}
+                      {doneSets > 0 ? ` · ${doneSets} serija odrađeno` : ''}
+                    </Text>
+                  </View>
                 </View>
               );
             })
+          )}
+          {isToday && (
+            <TouchableOpacity style={styles.addMealBtn} onPress={() => router.push('/trening')}>
+              <Text style={styles.addMealBtnText}>Idi na trening →</Text>
+            </TouchableOpacity>
           )}
         </View>
       </ScrollView>
@@ -291,6 +358,16 @@ export default function Home() {
           profile={profile}
           onSelect={setDate}
           onClose={() => setCalendarOpen(false)}
+        />
+      )}
+
+      {mealModalType && (
+        <AddMealModal
+          visible={!!mealModalType}
+          date={date}
+          mealType={mealModalType}
+          onClose={() => setMealModalType(null)}
+          onSaved={load}
         />
       )}
     </SafeAreaView>
@@ -352,11 +429,32 @@ const styles = StyleSheet.create({
   streakText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   motivationText: { color: '#D7E6DC', fontSize: 13, lineHeight: 18 },
   emptyText: { color: '#7A8B82', fontSize: 13 },
-  listRow: {
+  mealSlot: {
     borderTopWidth: 1,
     borderTopColor: '#EEF2F0',
-    paddingTop: 8,
+    paddingTop: 10,
+    gap: 6,
   },
+  mealSlotLabel: { fontSize: 13, fontWeight: '700', color: '#1C2B23' },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  listRowMain: { flex: 1 },
   listRowTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23' },
   listRowMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
+  deleteBtn: { color: '#C0392B', fontSize: 12, fontWeight: '600', marginLeft: 10 },
+  addMealBtn: { alignSelf: 'flex-start', paddingVertical: 2 },
+  addMealBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  addExtraBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2F0',
+    paddingTop: 10,
+  },
+  addExtraBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
 });
