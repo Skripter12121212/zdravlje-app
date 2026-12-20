@@ -258,3 +258,27 @@ export async function saveMealPlan(
     [weekStart, JSON.stringify(data), nowIso()]
   );
 }
+
+// ---- Kreatin ----
+
+export async function getCreatineLogForDate(
+  db: SQLiteDatabase,
+  date: string
+): Promise<{ time: string } | null> {
+  return db.getFirstAsync<{ time: string }>(
+    'SELECT time FROM creatine_logs WHERE date = ?',
+    [date]
+  );
+}
+
+export async function logCreatineTaken(db: SQLiteDatabase, date: string, time: string): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO creatine_logs (date, time, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(date) DO UPDATE SET time = excluded.time`,
+    [date, time, nowIso()]
+  );
+}
+
+export async function unlogCreatine(db: SQLiteDatabase, date: string): Promise<void> {
+  await db.runAsync('DELETE FROM creatine_logs WHERE date = ?', [date]);
+}

@@ -2,20 +2,36 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addWater,
+  getCreatineLogForDate,
   getDailyTotals,
   getExercises,
   getMealsForDate,
   getProfile,
   getSetsForDate,
+  getSetting,
   getWaterForDate,
+  logCreatineTaken,
+  setSetting,
+  unlogCreatine,
 } from '@/db/queries';
+import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
 import { waterGoalMl } from '@/lib/calc';
 import { addDays, dayLabelHr, todayStr } from '@/lib/date';
 import { ProgressBar } from '@/components/ProgressBar';
+import type { CreatineRecommendation } from '@/lib/ai';
 import type { Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
 
 const WATER_STEP = 250;
@@ -29,15 +45,20 @@ export default function Home() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [creatineProduct, setCreatineProduct] = useState<CreatineRecommendation | null>(null);
+  const [creatineTakenAt, setCreatineTakenAt] = useState<string | null>(null);
+  const [scanningCreatine, setScanningCreatine] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, w, t, m, s, ex] = await Promise.all([
+    const [p, w, t, m, s, ex, productRaw, creatineLog] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
       getDailyTotals(db, date),
       getMealsForDate(db, date),
       getSetsForDate(db, date),
       getExercises(db),
+      getSetting(db, 'creatine_product'),
+      getCreatineLogForDate(db, date),
     ]);
     setProfile(p);
     setWater(w);
@@ -45,6 +66,8 @@ export default function Home() {
     setMeals(m);
     setSets(s);
     setExercises(ex);
+    setCreatineProduct(productRaw ? JSON.parse(productRaw) : null);
+    setCreatineTakenAt(creatineLog?.time ?? null);
   }, [db, date]);
 
   useFocusEffect(
@@ -56,6 +79,43 @@ export default function Home() {
   async function handleAddWater() {
     await addWater(db, date, WATER_STEP);
     setWater((w) => w + WATER_STEP);
+  }
+
+  async function handleScanCreatine() {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Nema dozvole', 'Potrebna je dozvola za kameru da bi se proizvod mogao skenirati.');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: 'images', quality: 0.6, base64: true });
+    if (result.canceled || result.assets.length === 0 || !result.assets[0].base64) return;
+
+    setScanningCreatine(true);
+    try {
+      const rec = await analyzeCreatineProduct(db, result.assets[0].base64);
+      await setSetting(db, 'creatine_product', JSON.stringify(rec));
+      setCreatineProduct(rec);
+    } catch (err) {
+      const message =
+        err instanceof MissingApiKeyError
+          ? err.message
+          : 'Skeniranje nije uspjelo. Provjeri internetsku vezu i API ključ u Profilu.';
+      Alert.alert('Greška', message);
+    } finally {
+      setScanningCreatine(false);
+    }
+  }
+
+  async function handleToggleCreatine() {
+    if (creatineTakenAt) {
+      await unlogCreatine(db, date);
+      setCreatineTakenAt(null);
+    } else {
+      const now = new Date();
+      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      await logCreatineTaken(db, date, time);
+      setCreatineTakenAt(time);
+    }
   }
 
   if (!profile) return null;
@@ -118,6 +178,46 @@ export default function Home() {
           <ProgressBar progress={water / waterGoal} color="#2CA6D6" />
           <TouchableOpacity style={styles.waterBtn} onPress={handleAddWater}>
             <Text style={styles.waterBtnText}>+ {WATER_STEP} ml</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Ionicons name="flask" size={18} color="#8E5BC7" />
+            <Text style={styles.cardTitle}>Kreatin</Text>
+          </View>
+          {creatineProduct ? (
+            <>
+              <Text style={styles.cardValue}>
+                {creatineProduct.name} · {creatineProduct.dose_g} g
+              </Text>
+              <Text style={styles.emptyText}>{creatineProduct.timing_note}</Text>
+              {isToday && (
+                <TouchableOpacity
+                  style={[styles.waterBtn, creatineTakenAt && styles.creatineDoneBtn]}
+                  onPress={handleToggleCreatine}
+                >
+                  <Text style={[styles.waterBtnText, creatineTakenAt && styles.creatineDoneBtnText]}>
+                    {creatineTakenAt ? `Uzeto u ${creatineTakenAt} ✓` : 'Označi uzeto danas'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
+          ) : (
+            <Text style={styles.emptyText}>Proizvod još nije skeniran.</Text>
+          )}
+          <TouchableOpacity
+            style={styles.photoBtnSmall}
+            onPress={handleScanCreatine}
+            disabled={scanningCreatine}
+          >
+            {scanningCreatine ? (
+              <ActivityIndicator color="#8E5BC7" />
+            ) : (
+              <Text style={styles.photoBtnSmallText}>
+                📷 {creatineProduct ? 'Skeniraj drugi proizvod' : 'Skeniraj proizvod'}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -207,6 +307,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   waterBtnText: { color: '#1C6E94', fontWeight: '700' },
+  creatineDoneBtn: { backgroundColor: '#EEE6F7' },
+  creatineDoneBtnText: { color: '#8E5BC7' },
+  photoBtnSmall: { alignSelf: 'flex-start', marginTop: 2 },
+  photoBtnSmallText: { color: '#8E5BC7', fontWeight: '700', fontSize: 13 },
   emptyText: { color: '#7A8B82', fontSize: 13 },
   listRow: {
     borderTopWidth: 1,

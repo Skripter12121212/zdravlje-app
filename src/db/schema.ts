@@ -114,6 +114,13 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       data TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS creatine_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL UNIQUE,
+      time TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   const existing = await db.getFirstAsync<{ count: number }>(
