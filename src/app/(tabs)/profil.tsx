@@ -1,9 +1,17 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getProfile, saveProfile } from '@/db/queries';
+import { getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import { formatDateHr } from '@/lib/date';
 import { ProfileForm } from '@/components/ProfileForm';
@@ -13,9 +21,14 @@ export default function ProfilScreen() {
   const db = useSQLiteContext();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
+  const [apiKey, setApiKey] = useState('');
+  const [dislikes, setDislikes] = useState('');
+  const [aiSaved, setAiSaved] = useState(false);
 
   const load = useCallback(async () => {
     setProfile(await getProfile(db));
+    setApiKey((await getSetting(db, 'gemini_api_key')) ?? '');
+    setDislikes((await getSetting(db, 'dislikes')) ?? '');
   }, [db]);
 
   useFocusEffect(
@@ -23,6 +36,13 @@ export default function ProfilScreen() {
       load();
     }, [load])
   );
+
+  const saveAiSettings = async () => {
+    await setSetting(db, 'gemini_api_key', apiKey.trim());
+    await setSetting(db, 'dislikes', dislikes.trim());
+    setAiSaved(true);
+    setTimeout(() => setAiSaved(false), 2000);
+  };
 
   if (!profile) return null;
 
@@ -78,6 +98,37 @@ export default function ProfilScreen() {
           </View>
         )}
 
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>AI i preference</Text>
+          <Text style={styles.fieldLabel}>Gemini API ključ</Text>
+          <TextInput
+            style={styles.input}
+            value={apiKey}
+            onChangeText={setApiKey}
+            placeholder="Zalijepi svoj Gemini API ključ"
+            placeholderTextColor="#A6B5AC"
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <Text style={styles.helperText}>
+            Besplatan ključ dobiješ na aistudio.google.com. Koristi se za prepoznavanje obroka sa
+            slike. Ključ ostaje samo u aplikaciji na tvom telefonu.
+          </Text>
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Alergije / namirnice koje ne jedeš</Text>
+          <TextInput
+            style={[styles.input, styles.multiline]}
+            value={dislikes}
+            onChangeText={setDislikes}
+            placeholder="Npr. laktoza, kikiriki, gljive..."
+            placeholderTextColor="#A6B5AC"
+            multiline
+          />
+          <TouchableOpacity style={styles.saveAiBtn} onPress={saveAiSettings}>
+            <Text style={styles.saveAiBtnText}>{aiSaved ? 'Spremljeno ✓' : 'Spremi AI postavke'}</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={styles.editBtn} onPress={() => setEditing(true)}>
           <Text style={styles.editBtnText}>Uredi profil</Text>
         </TouchableOpacity>
@@ -130,6 +181,24 @@ const styles = StyleSheet.create({
   rowLabel: { color: '#4F6A5C' },
   rowValue: { color: '#1C2B23', fontWeight: '700' },
   warningText: { color: '#A15C1E', fontSize: 12, marginTop: 8, lineHeight: 17 },
+  fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  input: {
+    backgroundColor: '#F4F8F6',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: '#1C2B23',
+  },
+  multiline: { minHeight: 60, textAlignVertical: 'top' },
+  helperText: { color: '#7A8B82', fontSize: 11, marginTop: 6, lineHeight: 15 },
+  saveAiBtn: {
+    backgroundColor: '#E8F2EC',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  saveAiBtnText: { color: '#2E7D5B', fontWeight: '700' },
   editBtn: { backgroundColor: '#2E7D5B', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   editBtnText: { color: '#fff', fontWeight: '700' },
   modalTitle: { fontSize: 22, fontWeight: '800', color: '#1C2B23', marginBottom: 10 },

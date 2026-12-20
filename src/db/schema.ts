@@ -102,6 +102,11 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_checkins_date ON checkins(date);
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT
+    );
   `);
 
   const existing = await db.getFirstAsync<{ count: number }>(

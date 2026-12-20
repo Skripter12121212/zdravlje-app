@@ -1,7 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import * as ImagePicker from 'expo-image-picker';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -12,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addMeal, deleteMeal, getMealsForDate } from '@/db/queries';
 import { todayStr } from '@/lib/date';
+import { estimateMealFromPhoto, MissingApiKeyError } from '@/lib/ai';
 import type { Meal } from '@/lib/types';
 
 export default function Obroci() {
@@ -20,6 +24,7 @@ export default function Obroci() {
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
+  const [estimating, setEstimating] = useState(false);
 
   const date = todayStr();
 
@@ -53,6 +58,41 @@ export default function Obroci() {
     load();
   }
 
+  async function handleSlikajObrok() {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Nema dozvole', 'Potrebna je dozvola za kameru da bi se obrok mogao slikati.');
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: 'images',
+      quality: 0.6,
+      base64: true,
+    });
+    if (result.canceled || result.assets.length === 0 || !result.assets[0].base64) return;
+
+    setEstimating(true);
+    try {
+      const estimate = await estimateMealFromPhoto(db, result.assets[0].base64);
+      setName(estimate.name);
+      setCalories(String(estimate.calories));
+      setProtein(String(estimate.protein_g));
+      Alert.alert(
+        'Procjena spremna',
+        'AI je procijenio obrok. Provjeri i po potrebi ispravi vrijednosti prije spremanja.'
+      );
+    } catch (err) {
+      const message =
+        err instanceof MissingApiKeyError
+          ? err.message
+          : 'Procjena nije uspjela. Provjeri internetsku vezu i API ključ u Profilu.';
+      Alert.alert('Greška', message);
+    } finally {
+      setEstimating(false);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.form}>
@@ -78,6 +118,17 @@ export default function Obroci() {
             onChangeText={setProtein}
           />
         </View>
+        <TouchableOpacity
+          style={styles.photoBtn}
+          onPress={handleSlikajObrok}
+          disabled={estimating}
+        >
+          {estimating ? (
+            <ActivityIndicator color="#2E7D5B" />
+          ) : (
+            <Text style={styles.photoBtnText}>📷 Slikaj obrok (AI procjena)</Text>
+          )}
+        </TouchableOpacity>
         <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
           <Text style={styles.addBtnText}>Dodaj obrok</Text>
         </TouchableOpacity>
@@ -126,6 +177,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addBtnText: { color: '#fff', fontWeight: '700' },
+  photoBtn: {
+    borderWidth: 1,
+    borderColor: '#2E7D5B',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  photoBtnText: { color: '#2E7D5B', fontWeight: '700' },
   list: { padding: 20, gap: 10 },
   empty: { textAlign: 'center', color: '#7A8B82', marginTop: 24 },
   mealRow: {
