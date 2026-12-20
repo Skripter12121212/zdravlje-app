@@ -154,6 +154,16 @@ export async function getSetsForSession(db: SQLiteDatabase, sessionId: number): 
   );
 }
 
+/** Serije za dan, bez stvaranja nove sesije (za pregled, npr. na Početnoj). */
+export async function getSetsForDate(db: SQLiteDatabase, date: string): Promise<WorkoutSet[]> {
+  const session = await db.getFirstAsync<{ id: number }>(
+    'SELECT id FROM workout_sessions WHERE date = ? ORDER BY id DESC LIMIT 1',
+    [date]
+  );
+  if (!session) return [];
+  return getSetsForSession(db, session.id);
+}
+
 /** Zadnjih N treninga za vježbu, grupirano po sesiji (najnoviji prvi). */
 export async function getExerciseHistory(
   db: SQLiteDatabase,

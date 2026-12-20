@@ -17,3 +17,17 @@ export function formatDateHr(dateStr: string): string {
   const [y, m, d] = dateStr.split('-');
   return `${d}.${m}.${y}.`;
 }
+
+export function addDays(dateStr: string, delta: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() + delta);
+  return toDateStr(date);
+}
+
+export function dayLabelHr(dateStr: string): string {
+  if (dateStr === todayStr()) return 'Danas';
+  if (dateStr === addDays(todayStr(), -1)) return 'Jučer';
+  if (dateStr === addDays(todayStr(), 1)) return 'Sutra';
+  return formatDateHr(dateStr);
+}

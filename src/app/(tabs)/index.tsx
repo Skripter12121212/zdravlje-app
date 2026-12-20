@@ -1,33 +1,50 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addWater, getDailyTotals, getProfile, getWaterForDate } from '@/db/queries';
+import {
+  addWater,
+  getDailyTotals,
+  getExercises,
+  getMealsForDate,
+  getProfile,
+  getSetsForDate,
+  getWaterForDate,
+} from '@/db/queries';
 import { waterGoalMl } from '@/lib/calc';
-import { todayStr, formatDateHr } from '@/lib/date';
+import { addDays, dayLabelHr, todayStr } from '@/lib/date';
 import { ProgressBar } from '@/components/ProgressBar';
-import type { Profile } from '@/lib/types';
+import type { Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
 
 const WATER_STEP = 250;
 
 export default function Home() {
   const db = useSQLiteContext();
+  const [date, setDate] = useState(todayStr());
   const [profile, setProfile] = useState<Profile | null>(null);
   const [water, setWater] = useState(0);
   const [totals, setTotals] = useState({ calories: 0, protein_g: 0 });
-
-  const date = todayStr();
+  const [meals, setMeals] = useState<Meal[]>([]);
+  const [sets, setSets] = useState<WorkoutSet[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
 
   const load = useCallback(async () => {
-    const [p, w, t] = await Promise.all([
+    const [p, w, t, m, s, ex] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
       getDailyTotals(db, date),
+      getMealsForDate(db, date),
+      getSetsForDate(db, date),
+      getExercises(db),
     ]);
     setProfile(p);
     setWater(w);
     setTotals(t);
+    setMeals(m);
+    setSets(s);
+    setExercises(ex);
   }, [db, date]);
 
   useFocusEffect(
@@ -44,14 +61,35 @@ export default function Home() {
   if (!profile) return null;
 
   const waterGoal = waterGoalMl(profile.weight_kg);
+  const isToday = date === todayStr();
+
+  const exercisesInSession = Array.from(new Set(sets.map((s) => s.exercise_id)))
+    .map((id) => exercises.find((e) => e.id === id))
+    .filter((e): e is Exercise => !!e);
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.date}>{formatDateHr(date)}</Text>
+      <View style={styles.dayNav}>
+        <TouchableOpacity style={styles.dayNavBtn} onPress={() => setDate((d) => addDays(d, -1))}>
+          <Ionicons name="chevron-back" size={22} color="#1C2B23" />
+        </TouchableOpacity>
+        <Text style={styles.dayLabel}>{dayLabelHr(date)}</Text>
+        <TouchableOpacity style={styles.dayNavBtn} onPress={() => setDate((d) => addDays(d, 1))}>
+          <Ionicons name="chevron-forward" size={22} color="#1C2B23" />
+        </TouchableOpacity>
+        {!isToday && (
+          <TouchableOpacity style={styles.todayBtn} onPress={() => setDate(todayStr())}>
+            <Text style={styles.todayBtnText}>Danas</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
+      <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Kalorije</Text>
+          <View style={styles.cardHeader}>
+            <Ionicons name="flame" size={18} color="#2E7D5B" />
+            <Text style={styles.cardTitle}>Kalorije</Text>
+          </View>
           <Text style={styles.cardValue}>
             {Math.round(totals.calories)} / {profile.calorie_target} kcal
           </Text>
@@ -59,7 +97,10 @@ export default function Home() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Proteini</Text>
+          <View style={styles.cardHeader}>
+            <Ionicons name="egg" size={18} color="#3B6FB6" />
+            <Text style={styles.cardTitle}>Proteini</Text>
+          </View>
           <Text style={styles.cardValue}>
             {Math.round(totals.protein_g)} / {profile.protein_target_g} g
           </Text>
@@ -67,7 +108,10 @@ export default function Home() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Voda</Text>
+          <View style={styles.cardHeader}>
+            <Ionicons name="water" size={18} color="#2CA6D6" />
+            <Text style={styles.cardTitle}>Voda</Text>
+          </View>
           <Text style={styles.cardValue}>
             {water} / {waterGoal} ml
           </Text>
@@ -77,10 +121,45 @@ export default function Home() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.infoCard}>
-          <Text style={styles.infoText}>
-            Trening danas? Otvori karticu &quot;Trening&quot; za unos serija i prijedlog kilaže.
-          </Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Ionicons name="restaurant" size={18} color="#1C2B23" />
+            <Text style={styles.cardTitle}>Obroci ({meals.length})</Text>
+          </View>
+          {meals.length === 0 ? (
+            <Text style={styles.emptyText}>Nema unesenih obroka za ovaj dan.</Text>
+          ) : (
+            meals.map((m) => (
+              <View key={m.id} style={styles.listRow}>
+                <Text style={styles.listRowTitle}>{m.name}</Text>
+                <Text style={styles.listRowMeta}>
+                  {m.time} · {m.calories} kcal · {m.protein_g} g proteina
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Ionicons name="barbell" size={18} color="#1C2B23" />
+            <Text style={styles.cardTitle}>Trening ({exercisesInSession.length} vježbi)</Text>
+          </View>
+          {exercisesInSession.length === 0 ? (
+            <Text style={styles.emptyText}>Nema unesenog treninga za ovaj dan.</Text>
+          ) : (
+            exercisesInSession.map((ex) => {
+              const exSets = sets.filter((s) => s.exercise_id === ex.id);
+              return (
+                <View key={ex.id} style={styles.listRow}>
+                  <Text style={styles.listRowTitle}>{ex.name}</Text>
+                  <Text style={styles.listRowMeta}>
+                    {exSets.map((s) => `${s.weight_kg}kg×${s.reps}`).join(', ')}
+                  </Text>
+                </View>
+              );
+            })
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -89,14 +168,34 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4F8F6' },
-  container: { padding: 20, gap: 16 },
-  date: { fontSize: 15, color: '#4F6A5C', marginBottom: 4, fontWeight: '600' },
+  dayNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingTop: 12,
+    paddingBottom: 4,
+    backgroundColor: '#F4F8F6',
+  },
+  dayNavBtn: { padding: 6 },
+  dayLabel: { fontSize: 16, fontWeight: '800', color: '#1C2B23', minWidth: 110, textAlign: 'center' },
+  todayBtn: {
+    position: 'absolute',
+    right: 20,
+    backgroundColor: '#EAF4EF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  todayBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 12 },
+  container: { padding: 20, paddingTop: 8, gap: 16 },
   card: {
     backgroundColor: '#fff',
     borderRadius: 14,
     padding: 16,
     gap: 10,
   },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 14, color: '#4F6A5C', fontWeight: '600' },
   cardValue: { fontSize: 20, fontWeight: '800', color: '#1C2B23' },
   waterBtn: {
@@ -108,10 +207,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   waterBtnText: { color: '#1C6E94', fontWeight: '700' },
-  infoCard: {
-    backgroundColor: '#EAF4EF',
-    borderRadius: 14,
-    padding: 16,
+  emptyText: { color: '#7A8B82', fontSize: 13 },
+  listRow: {
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2F0',
+    paddingTop: 8,
   },
-  infoText: { color: '#1C2B23', fontSize: 13, lineHeight: 19 },
+  listRowTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23' },
+  listRowMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
 });
