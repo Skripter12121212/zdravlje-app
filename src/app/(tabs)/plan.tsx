@@ -1,0 +1,238 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { getMealPlan, getProfile, getSetting, saveMealPlan, setSetting } from '@/db/queries';
+import { weekStartStr, formatDateHr, addDays } from '@/lib/date';
+import { generateWeeklyMealPlan, regenerateMeal } from '@/lib/mealPlanAi';
+import { MissingApiKeyError } from '@/lib/ai';
+import {
+  DAY_LABEL_HR,
+  DEPARTMENT_LABEL,
+  MEAL_TYPE_LABEL,
+  type MealPlanData,
+  type MealType,
+  type Profile,
+} from '@/lib/types';
+
+export default function Plan() {
+  const db = useSQLiteContext();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [plan, setPlan] = useState<MealPlanData | null>(null);
+  const [dislikes, setDislikes] = useState('');
+  const [prepDays, setPrepDays] = useState('3');
+  const [loading, setLoading] = useState(false);
+  const [swapping, setSwapping] = useState<string | null>(null);
+  const [showShoppingList, setShowShoppingList] = useState(false);
+
+  const weekStart = weekStartStr();
+
+  const load = useCallback(async () => {
+    setProfile(await getProfile(db));
+    setDislikes((await getSetting(db, 'dislikes')) ?? '');
+    const savedPrepDays = await getSetting(db, 'prep_days_per_week');
+    if (savedPrepDays) setPrepDays(savedPrepDays);
+    const existing = await getMealPlan(db, weekStart);
+    setPlan(existing?.data ?? null);
+  }, [db, weekStart]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  async function handleGenerate() {
+    if (!profile) return;
+    const days = parseInt(prepDays, 10);
+    if (!Number.isFinite(days) || days < 0 || days > 7) {
+      Alert.alert('Greška', 'Unesi broj dana za pripremu hrane između 0 i 7.');
+      return;
+    }
+    await setSetting(db, 'prep_days_per_week', String(days));
+
+    setLoading(true);
+    try {
+      const data = await generateWeeklyMealPlan(db, profile, dislikes, days);
+      await saveMealPlan(db, weekStart, data);
+      setPlan(data);
+    } catch (err) {
+      Alert.alert('Greška', errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSwap(dayOffset: number, mealIndex: number, mealType: MealType) {
+    if (!profile || !plan) return;
+    const key = `${dayOffset}-${mealIndex}`;
+    setSwapping(key);
+    try {
+      const replacement = await regenerateMeal(db, profile, dislikes, mealType, 'korisnik je zatražio drugu opciju');
+      const updated: MealPlanData = {
+        ...plan,
+        days: plan.days.map((d) =>
+          d.day_offset !== dayOffset
+            ? d
+            : { ...d, meals: d.meals.map((m, i) => (i === mealIndex ? replacement : m)) }
+        ),
+      };
+      await saveMealPlan(db, weekStart, updated);
+      setPlan(updated);
+    } catch (err) {
+      Alert.alert('Greška', errorMessage(err));
+    } finally {
+      setSwapping(null);
+    }
+  }
+
+  if (!profile) return null;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Tjedni AI plan obroka</Text>
+          <Text style={styles.helperText}>Tjedan od {formatDateHr(weekStart)}.</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
+            Koliko dana ovaj tjedan imaš vremena kuhati?
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={prepDays}
+            onChangeText={setPrepDays}
+            keyboardType="number-pad"
+            placeholder="npr. 3"
+          />
+          <TouchableOpacity style={styles.generateBtn} onPress={handleGenerate} disabled={loading}>
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.generateBtnText}>
+                {plan ? 'Generiraj novi plan za ovaj tjedan' : 'Generiraj tjedni plan'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {plan && (
+          <>
+            <TouchableOpacity
+              style={styles.shoppingToggle}
+              onPress={() => setShowShoppingList((v) => !v)}
+            >
+              <Text style={styles.shoppingToggleText}>
+                {showShoppingList ? '📋 Sakrij listu za kupovinu' : '🛒 Prikaži listu za kupovinu'}
+              </Text>
+            </TouchableOpacity>
+
+            {showShoppingList && (
+              <View style={styles.card}>
+                {plan.shopping_list.map((group) => (
+                  <View key={group.department} style={{ marginBottom: 10 }}>
+                    <Text style={styles.departmentTitle}>{DEPARTMENT_LABEL[group.department]}</Text>
+                    {group.items.map((item, i) => (
+                      <Text key={i} style={styles.shoppingItem}>
+                        • {item}
+                      </Text>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {plan.days.map((day) => (
+              <View key={day.day_offset} style={styles.card}>
+                <Text style={styles.cardTitle}>
+                  {DAY_LABEL_HR[day.day_offset]} · {formatDateHr(addDays(weekStart, day.day_offset))}
+                </Text>
+                {day.meals.map((meal, i) => {
+                  const key = `${day.day_offset}-${i}`;
+                  return (
+                    <View key={i} style={styles.mealBlock}>
+                      <View style={styles.mealHeaderRow}>
+                        <Text style={styles.mealType}>{MEAL_TYPE_LABEL[meal.type]}</Text>
+                        <TouchableOpacity
+                          onPress={() => handleSwap(day.day_offset, i, meal.type)}
+                          disabled={swapping === key}
+                        >
+                          {swapping === key ? (
+                            <ActivityIndicator size="small" color="#2E7D5B" />
+                          ) : (
+                            <Text style={styles.swapBtn}>Zamijeni</Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={styles.mealName}>{meal.name}</Text>
+                      <Text style={styles.mealMeta}>
+                        {meal.calories} kcal · {meal.protein_g} g proteina
+                      </Text>
+                      <Text style={styles.ingredients}>
+                        {meal.ingredients.map((ing) => `${ing.name} (${ing.qty})`).join(', ')}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof MissingApiKeyError) return err.message;
+  return 'Generiranje plana nije uspjelo. Provjeri internetsku vezu i API ključ u Profilu.';
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  container: { padding: 20, gap: 16 },
+  card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, gap: 4 },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23', marginBottom: 6 },
+  helperText: { color: '#7A8B82', fontSize: 12 },
+  fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  input: {
+    backgroundColor: '#F4F8F6',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: '#1C2B23',
+  },
+  generateBtn: {
+    backgroundColor: '#2E7D5B',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  generateBtnText: { color: '#fff', fontWeight: '700' },
+  shoppingToggle: {
+    backgroundColor: '#E8F2EC',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  shoppingToggleText: { color: '#2E7D5B', fontWeight: '700' },
+  departmentTitle: { fontWeight: '700', color: '#1C2B23', marginBottom: 2 },
+  shoppingItem: { color: '#4F6A5C', fontSize: 13, lineHeight: 19 },
+  mealBlock: { borderTopWidth: 1, borderTopColor: '#EEF2F0', paddingVertical: 8 },
+  mealHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mealType: { fontSize: 12, fontWeight: '700', color: '#7A8B82', textTransform: 'uppercase' },
+  swapBtn: { color: '#2E7D5B', fontSize: 12, fontWeight: '700' },
+  mealName: { fontSize: 15, fontWeight: '700', color: '#1C2B23', marginTop: 2 },
+  mealMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
+  ingredients: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
+});

@@ -73,3 +73,68 @@ export interface CheckIn {
   photo_back: string | null;
   created_at: string;
 }
+
+export type MealType = 'dorucak' | 'rucak' | 'vecera' | 'uzina';
+export type StoreDepartment =
+  | 'voce_povrce'
+  | 'mesnica_riba'
+  | 'mljecni_jaja'
+  | 'pekara'
+  | 'suha_roba'
+  | 'smrznuto'
+  | 'ostalo';
+
+export interface PlannedIngredient {
+  name: string;
+  qty: string;
+  department: StoreDepartment;
+}
+
+export interface PlannedMeal {
+  type: MealType;
+  name: string;
+  calories: number;
+  protein_g: number;
+  ingredients: PlannedIngredient[];
+}
+
+export interface PlannedDay {
+  day_offset: number; // 0 = ponedjeljak ... 6 = nedjelja
+  meals: PlannedMeal[];
+}
+
+export interface ShoppingListGroup {
+  department: StoreDepartment;
+  items: string[];
+}
+
+export interface MealPlanData {
+  days: PlannedDay[];
+  shopping_list: ShoppingListGroup[];
+}
+
+export interface MealPlan {
+  id: number;
+  week_start: string;
+  data: MealPlanData;
+  created_at: string;
+}
+
+export const MEAL_TYPE_LABEL: Record<MealType, string> = {
+  dorucak: 'Doručak',
+  rucak: 'Ručak',
+  vecera: 'Večera',
+  uzina: 'Užina',
+};
+
+export const DEPARTMENT_LABEL: Record<StoreDepartment, string> = {
+  voce_povrce: 'Voće i povrće',
+  mesnica_riba: 'Mesnica i riba',
+  mljecni_jaja: 'Mliječni proizvodi i jaja',
+  pekara: 'Pekara',
+  suha_roba: 'Suha roba i konzerve',
+  smrznuto: 'Smrznuto',
+  ostalo: 'Ostalo',
+};
+
+export const DAY_LABEL_HR = ['Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota', 'Nedjelja'];

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { nowIso } from '@/lib/date';
-import type { CheckIn, Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
+import type { CheckIn, Exercise, Meal, MealPlan, MealPlanData, Profile, WorkoutSet } from '@/lib/types';
 
 // ---- Profil ----
 
@@ -233,5 +233,28 @@ export async function setSetting(db: SQLiteDatabase, key: string, value: string)
   await db.runAsync(
     'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     [key, value]
+  );
+}
+
+// ---- Tjedni plan obroka ----
+
+export async function getMealPlan(db: SQLiteDatabase, weekStart: string): Promise<MealPlan | null> {
+  const row = await db.getFirstAsync<{ id: number; week_start: string; data: string; created_at: string }>(
+    'SELECT * FROM meal_plans WHERE week_start = ?',
+    [weekStart]
+  );
+  if (!row) return null;
+  return { ...row, data: JSON.parse(row.data) as MealPlanData };
+}
+
+export async function saveMealPlan(
+  db: SQLiteDatabase,
+  weekStart: string,
+  data: MealPlanData
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO meal_plans (week_start, data, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(week_start) DO UPDATE SET data = excluded.data`,
+    [weekStart, JSON.stringify(data), nowIso()]
   );
 }

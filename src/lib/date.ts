@@ -31,3 +31,12 @@ export function dayLabelHr(dateStr: string): string {
   if (dateStr === addDays(todayStr(), 1)) return 'Sutra';
   return formatDateHr(dateStr);
 }
+
+/** Vraća datum ponedjeljka tjedna kojem pripada dani datum (ili danas ako nije zadan). */
+export function weekStartStr(dateStr: string = todayStr()): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const isoDayOfWeek = (date.getDay() + 6) % 7; // 0 = ponedjeljak
+  date.setDate(date.getDate() - isoDayOfWeek);
+  return toDateStr(date);
+}

@@ -107,6 +107,13 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       key TEXT PRIMARY KEY,
       value TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS meal_plans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      week_start TEXT NOT NULL UNIQUE,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   const existing = await db.getFirstAsync<{ count: number }>(
