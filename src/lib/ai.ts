@@ -22,16 +22,12 @@ export interface CreatineRecommendation {
   timing_note: string;
 }
 
-async function callGeminiVision(apiKey: string, prompt: string, base64Image: string, schema: object): Promise<any> {
+async function callGemini(apiKey: string, parts: object[], schema: object): Promise<any> {
   const response = await fetch(`${API_URL}?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64Image } }],
-        },
-      ],
+      contents: [{ parts }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
     }),
   });
@@ -45,6 +41,14 @@ async function callGeminiVision(apiKey: string, prompt: string, base64Image: str
   const text: string | undefined = json?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('AI odgovor je prazan.');
   return JSON.parse(text);
+}
+
+async function callGeminiVision(apiKey: string, prompt: string, base64Image: string, schema: object): Promise<any> {
+  return callGemini(
+    apiKey,
+    [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64Image } }],
+    schema
+  );
 }
 
 /** Baza64 kodirana JPEG slika (bez "data:image/jpeg;base64," prefiksa). */
@@ -78,6 +82,54 @@ export async function estimateMealFromPhoto(
 
   return {
     name: String(parsed.name ?? 'Obrok sa slike'),
+    calories: Math.round(calories),
+    protein_g: Math.round(protein_g * 10) / 10,
+  };
+}
+
+export interface MealIngredient {
+  name: string;
+  qty: string;
+}
+
+/** Procjena iz popisa sastojaka i količina (bez slike) — precizniji od procjene sa slike. */
+export async function estimateMealFromIngredients(
+  db: SQLiteDatabase,
+  mealName: string,
+  ingredients: MealIngredient[]
+): Promise<MealEstimate> {
+  const apiKey = await getSetting(db, 'gemini_api_key');
+  if (!apiKey) throw new MissingApiKeyError();
+
+  const ingredientsList = ingredients
+    .filter((i) => i.name.trim())
+    .map((i) => `- ${i.name.trim()}: ${i.qty.trim() || 'nepoznata količina'}`)
+    .join('\n');
+
+  const prompt =
+    `Izračunaj ukupne kalorije (kcal) i proteine (grami) za obrok "${mealName || 'obrok'}" ` +
+    `na temelju sljedećih sastojaka i njihovih količina (koristi standardne nutritivne ` +
+    `vrijednosti po 100g za svaki sastojak):\n${ingredientsList}\n\n` +
+    'Odgovori isključivo JSON objektom.';
+
+  const parsed = await callGemini(apiKey, [{ text: prompt }], {
+    type: 'OBJECT',
+    properties: {
+      name: { type: 'STRING' },
+      calories: { type: 'INTEGER' },
+      protein_g: { type: 'NUMBER' },
+    },
+    required: ['name', 'calories', 'protein_g'],
+  });
+
+  const calories = Number(parsed.calories);
+  const protein_g = Number(parsed.protein_g);
+  if (!Number.isFinite(calories) || !Number.isFinite(protein_g)) {
+    throw new Error('AI odgovor nije sadržavao valjane brojeve.');
+  }
+
+  return {
+    name: String(parsed.name ?? mealName ?? 'Obrok'),
     calories: Math.round(calories),
     protein_g: Math.round(protein_g * 10) / 10,
   };

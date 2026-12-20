@@ -6,6 +6,8 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,10 +15,15 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addMeal, deleteMeal, getMealsForDate } from '@/db/queries';
-import { todayStr } from '@/lib/date';
-import { estimateMealFromPhoto, MissingApiKeyError } from '@/lib/ai';
-import type { Meal } from '@/lib/types';
+import { addMeal, deleteMeal, getMealPlan, getMealsForDate } from '@/db/queries';
+import { dayOffsetInWeek, todayStr, weekStartStr } from '@/lib/date';
+import {
+  estimateMealFromIngredients,
+  estimateMealFromPhoto,
+  MissingApiKeyError,
+  type MealIngredient,
+} from '@/lib/ai';
+import { MEAL_TYPE_LABEL, type Meal, type PlannedMeal } from '@/lib/types';
 
 export default function Obroci() {
   const db = useSQLiteContext();
@@ -26,10 +33,21 @@ export default function Obroci() {
   const [protein, setProtein] = useState('');
   const [estimating, setEstimating] = useState(false);
 
+  const [planMeals, setPlanMeals] = useState<PlannedMeal[]>([]);
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+
+  const [ingredientsModalOpen, setIngredientsModalOpen] = useState(false);
+  const [ingredientRows, setIngredientRows] = useState<MealIngredient[]>([{ name: '', qty: '' }]);
+  const [ingredientsMealName, setIngredientsMealName] = useState('');
+  const [calculating, setCalculating] = useState(false);
+
   const date = todayStr();
 
   const load = useCallback(async () => {
     setMeals(await getMealsForDate(db, date));
+    const plan = await getMealPlan(db, weekStartStr(date));
+    const today = plan?.data.days.find((d) => d.day_offset === dayOffsetInWeek(date));
+    setPlanMeals(today?.meals ?? []);
   }, [db, date]);
 
   useFocusEffect(
@@ -58,6 +76,38 @@ export default function Obroci() {
     load();
   }
 
+  function handlePickFromPlan(meal: PlannedMeal) {
+    setName(meal.name);
+    setCalories(String(meal.calories));
+    setProtein(String(meal.protein_g));
+    setPlanModalOpen(false);
+  }
+
+  function openIngredientsModal() {
+    setIngredientsMealName(name);
+    setIngredientRows([{ name: '', qty: '' }]);
+    setIngredientsModalOpen(true);
+  }
+
+  function updateIngredientRow(index: number, field: keyof MealIngredient, value: string) {
+    setIngredientRows((rows) => rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
+  }
+
+  async function handleCalculateFromIngredients() {
+    setCalculating(true);
+    try {
+      const estimate = await estimateMealFromIngredients(db, ingredientsMealName, ingredientRows);
+      setName(estimate.name);
+      setCalories(String(estimate.calories));
+      setProtein(String(estimate.protein_g));
+      setIngredientsModalOpen(false);
+    } catch (err) {
+      Alert.alert('Greška', errorMessage(err));
+    } finally {
+      setCalculating(false);
+    }
+  }
+
   async function handleSlikajObrok() {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
@@ -83,11 +133,7 @@ export default function Obroci() {
         'AI je procijenio obrok. Provjeri i po potrebi ispravi vrijednosti prije spremanja.'
       );
     } catch (err) {
-      const message =
-        err instanceof MissingApiKeyError
-          ? err.message
-          : 'Procjena nije uspjela. Provjeri internetsku vezu i API ključ u Profilu.';
-      Alert.alert('Greška', message);
+      Alert.alert('Greška', errorMessage(err));
     } finally {
       setEstimating(false);
     }
@@ -121,17 +167,28 @@ export default function Obroci() {
             onChangeText={setProtein}
           />
         </View>
-        <TouchableOpacity
-          style={styles.photoBtn}
-          onPress={handleSlikajObrok}
-          disabled={estimating}
-        >
-          {estimating ? (
-            <ActivityIndicator color="#2E7D5B" />
-          ) : (
-            <Text style={styles.photoBtnText}>📷 Slikaj obrok (AI procjena)</Text>
-          )}
-        </TouchableOpacity>
+
+        <Text style={styles.sourceLabel}>Kako znaš što si pojeo?</Text>
+        <View style={styles.sourceRow}>
+          <TouchableOpacity
+            style={[styles.sourceBtn, planMeals.length === 0 && styles.sourceBtnDisabled]}
+            onPress={() => setPlanModalOpen(true)}
+            disabled={planMeals.length === 0}
+          >
+            <Text style={styles.sourceBtnText}>📋 Iz plana</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.sourceBtn} onPress={openIngredientsModal}>
+            <Text style={styles.sourceBtnText}>🧮 Sastojci</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.sourceBtn} onPress={handleSlikajObrok} disabled={estimating}>
+            {estimating ? (
+              <ActivityIndicator color="#2E7D5B" />
+            ) : (
+              <Text style={styles.sourceBtnText}>📷 Slikaj</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
           <Text style={styles.addBtnText}>Dodaj obrok</Text>
         </TouchableOpacity>
@@ -156,8 +213,95 @@ export default function Obroci() {
           </View>
         )}
       />
+
+      <Modal visible={planModalOpen} animationType="slide" onRequestClose={() => setPlanModalOpen(false)}>
+        <SafeAreaView style={styles.safe}>
+          <Text style={styles.modalTitle}>Odaberi obrok iz plana za danas</Text>
+          <FlatList
+            data={planMeals}
+            keyExtractor={(_, i) => String(i)}
+            contentContainerStyle={styles.list}
+            ListEmptyComponent={<Text style={styles.empty}>Nema plana za danas.</Text>}
+            renderItem={({ item }) => (
+              <TouchableOpacity style={styles.planRow} onPress={() => handlePickFromPlan(item)}>
+                <Text style={styles.planType}>{MEAL_TYPE_LABEL[item.type]}</Text>
+                <Text style={styles.mealName}>{item.name}</Text>
+                <Text style={styles.mealMeta}>
+                  {item.calories} kcal · {item.protein_g} g proteina
+                </Text>
+              </TouchableOpacity>
+            )}
+          />
+          <TouchableOpacity style={styles.closeBtn} onPress={() => setPlanModalOpen(false)}>
+            <Text style={styles.closeBtnText}>Zatvori</Text>
+          </TouchableOpacity>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal
+        visible={ingredientsModalOpen}
+        animationType="slide"
+        onRequestClose={() => setIngredientsModalOpen(false)}
+      >
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.list}>
+            <Text style={styles.modalTitle}>Izračunaj iz sastojaka</Text>
+            <TextInput
+              importantForAutofill="no"
+              style={styles.input}
+              placeholder="Naziv obroka (opcionalno)"
+              value={ingredientsMealName}
+              onChangeText={setIngredientsMealName}
+            />
+            {ingredientRows.map((row, i) => (
+              <View key={i} style={styles.row}>
+                <TextInput
+                  importantForAutofill="no"
+                  style={[styles.input, styles.ingredientName]}
+                  placeholder="Sastojak (npr. piletina)"
+                  value={row.name}
+                  onChangeText={(v) => updateIngredientRow(i, 'name', v)}
+                />
+                <TextInput
+                  importantForAutofill="no"
+                  style={[styles.input, styles.ingredientQty]}
+                  placeholder="Količina (npr. 200g)"
+                  value={row.qty}
+                  onChangeText={(v) => updateIngredientRow(i, 'qty', v)}
+                />
+              </View>
+            ))}
+            <TouchableOpacity
+              style={styles.addRowBtn}
+              onPress={() => setIngredientRows((rows) => [...rows, { name: '', qty: '' }])}
+            >
+              <Text style={styles.addRowBtnText}>+ Dodaj sastojak</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.addBtn}
+              onPress={handleCalculateFromIngredients}
+              disabled={calculating}
+            >
+              {calculating ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.addBtnText}>Izračunaj</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setIngredientsModalOpen(false)}>
+              <Text style={styles.closeBtnText}>Odustani</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof MissingApiKeyError) return err.message;
+  return 'Izračun nije uspio. Provjeri internetsku vezu i API ključ u Profilu.';
 }
 
 const styles = StyleSheet.create({
@@ -175,6 +319,18 @@ const styles = StyleSheet.create({
     color: '#1C2B23',
     backgroundColor: '#fff',
   },
+  sourceLabel: { color: '#4F6A5C', fontSize: 12, fontWeight: '600', marginTop: 2 },
+  sourceRow: { flexDirection: 'row', gap: 8 },
+  sourceBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#2E7D5B',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  sourceBtnDisabled: { borderColor: '#D7E0DB', opacity: 0.5 },
+  sourceBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 12 },
   addBtn: {
     backgroundColor: '#2E7D5B',
     borderRadius: 10,
@@ -182,14 +338,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addBtnText: { color: '#fff', fontWeight: '700' },
-  photoBtn: {
-    borderWidth: 1,
-    borderColor: '#2E7D5B',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  photoBtnText: { color: '#2E7D5B', fontWeight: '700' },
   list: { padding: 20, gap: 10 },
   empty: { textAlign: 'center', color: '#7A8B82', marginTop: 24 },
   mealRow: {
@@ -204,4 +352,13 @@ const styles = StyleSheet.create({
   mealName: { fontSize: 15, fontWeight: '700', color: '#1C2B23' },
   mealMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
   deleteBtn: { color: '#C0392B', fontSize: 13, fontWeight: '600' },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: '#1C2B23', marginBottom: 10 },
+  planRow: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 2 },
+  planType: { fontSize: 11, fontWeight: '700', color: '#7A8B82', textTransform: 'uppercase' },
+  ingredientName: { flex: 2 },
+  ingredientQty: { flex: 1 },
+  addRowBtn: { alignSelf: 'flex-start', paddingVertical: 6 },
+  addRowBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  closeBtn: { paddingVertical: 14, alignItems: 'center' },
+  closeBtnText: { color: '#7A8B82', fontWeight: '600' },
 });

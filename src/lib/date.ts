@@ -36,7 +36,13 @@ export function dayLabelHr(dateStr: string): string {
 export function weekStartStr(dateStr: string = todayStr()): string {
   const [y, m, d] = dateStr.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  const isoDayOfWeek = (date.getDay() + 6) % 7; // 0 = ponedjeljak
-  date.setDate(date.getDate() - isoDayOfWeek);
+  date.setDate(date.getDate() - dayOffsetInWeek(dateStr));
   return toDateStr(date);
+}
+
+/** 0 = ponedjeljak ... 6 = nedjelja. */
+export function dayOffsetInWeek(dateStr: string): number {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return (date.getDay() + 6) % 7;
 }
