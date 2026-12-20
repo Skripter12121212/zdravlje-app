@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addWater,
+  getActivityDates,
   getCreatineLogForDate,
   getDailyTotals,
   getExercises,
@@ -30,6 +31,7 @@ import {
 import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
 import { waterGoalMl } from '@/lib/calc';
 import { addDays, dayLabelHr, todayStr } from '@/lib/date';
+import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
 import { ProgressBar } from '@/components/ProgressBar';
 import type { CreatineRecommendation } from '@/lib/ai';
 import type { Exercise, Meal, Profile, WorkoutSet } from '@/lib/types';
@@ -48,9 +50,10 @@ export default function Home() {
   const [creatineProduct, setCreatineProduct] = useState<CreatineRecommendation | null>(null);
   const [creatineTakenAt, setCreatineTakenAt] = useState<string | null>(null);
   const [scanningCreatine, setScanningCreatine] = useState(false);
+  const [streak, setStreak] = useState<Streak>({ current: 0, activeToday: false });
 
   const load = useCallback(async () => {
-    const [p, w, t, m, s, ex, productRaw, creatineLog] = await Promise.all([
+    const [p, w, t, m, s, ex, productRaw, creatineLog, activityDates] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
       getDailyTotals(db, date),
@@ -59,6 +62,7 @@ export default function Home() {
       getExercises(db),
       getSetting(db, 'creatine_product'),
       getCreatineLogForDate(db, date),
+      getActivityDates(db, 60),
     ]);
     setProfile(p);
     setWater(w);
@@ -68,6 +72,7 @@ export default function Home() {
     setExercises(ex);
     setCreatineProduct(productRaw ? JSON.parse(productRaw) : null);
     setCreatineTakenAt(creatineLog?.time ?? null);
+    setStreak(computeStreak(activityDates));
   }, [db, date]);
 
   useFocusEffect(
@@ -145,6 +150,18 @@ export default function Home() {
       </View>
 
       <ScrollView contentContainerStyle={styles.container}>
+        {isToday && (
+          <View style={styles.motivationCard}>
+            <View style={styles.streakRow}>
+              <Ionicons name="flash" size={18} color="#F2A33B" />
+              <Text style={styles.streakText}>
+                {streak.current > 0 ? `${streak.current} dana zaredom` : 'Pokreni niz danas'}
+              </Text>
+            </View>
+            <Text style={styles.motivationText}>{motivationalMessage(streak)}</Text>
+          </View>
+        )}
+
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Ionicons name="flame" size={18} color="#2E7D5B" />
@@ -311,6 +328,15 @@ const styles = StyleSheet.create({
   creatineDoneBtnText: { color: '#8E5BC7' },
   photoBtnSmall: { alignSelf: 'flex-start', marginTop: 2 },
   photoBtnSmallText: { color: '#8E5BC7', fontWeight: '700', fontSize: 13 },
+  motivationCard: {
+    backgroundColor: '#1C2B23',
+    borderRadius: 14,
+    padding: 16,
+    gap: 6,
+  },
+  streakRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  streakText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  motivationText: { color: '#D7E6DC', fontSize: 13, lineHeight: 18 },
   emptyText: { color: '#7A8B82', fontSize: 13 },
   listRow: {
     borderTopWidth: 1,

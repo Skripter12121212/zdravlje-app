@@ -282,3 +282,67 @@ export async function logCreatineTaken(db: SQLiteDatabase, date: string, time: s
 export async function unlogCreatine(db: SQLiteDatabase, date: string): Promise<void> {
   await db.runAsync('DELETE FROM creatine_logs WHERE date = ?', [date]);
 }
+
+// ---- Aktivnost / motivacija ----
+
+/** Datumi u zadnjih `days` dana kada je korisnik nešto unio (obrok, vodu, trening ili kreatin). */
+export async function getActivityDates(db: SQLiteDatabase, days: number): Promise<string[]> {
+  const rows = await db.getAllAsync<{ date: string }>(
+    `SELECT date FROM (
+       SELECT date FROM meals
+       UNION SELECT date FROM water_logs
+       UNION SELECT date FROM workout_sessions
+       UNION SELECT date FROM creatine_logs
+     )
+     ORDER BY date DESC
+     LIMIT ?`,
+    [days]
+  );
+  return rows.map((r) => r.date);
+}
+
+export interface WeeklyStats {
+  avg_calories: number;
+  avg_protein_g: number;
+  meal_days: number;
+  water_goal_days: number;
+  workout_days: number;
+}
+
+export async function getWeeklyStats(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string,
+  waterGoalMl: number
+): Promise<WeeklyStats> {
+  const [mealsAgg, waterDays, workoutDays] = await Promise.all([
+    db.getFirstAsync<{ days: number; cal: number | null; prot: number | null }>(
+      `SELECT COUNT(DISTINCT date) as days, AVG(cal) as cal, AVG(prot) as prot FROM (
+         SELECT date, SUM(calories) as cal, SUM(protein_g) as prot FROM meals
+         WHERE date BETWEEN ? AND ? GROUP BY date
+       )`,
+      [fromDate, toDate]
+    ),
+    db.getFirstAsync<{ days: number }>(
+      `SELECT COUNT(*) as days FROM (
+         SELECT date, SUM(amount_ml) as total FROM water_logs
+         WHERE date BETWEEN ? AND ? GROUP BY date HAVING total >= ?
+       )`,
+      [fromDate, toDate, waterGoalMl]
+    ),
+    db.getFirstAsync<{ days: number }>(
+      `SELECT COUNT(DISTINCT ws.date) as days FROM workout_sessions ws
+       JOIN workout_sets s ON s.session_id = ws.id
+       WHERE ws.date BETWEEN ? AND ?`,
+      [fromDate, toDate]
+    ),
+  ]);
+
+  return {
+    avg_calories: mealsAgg?.cal ?? 0,
+    avg_protein_g: mealsAgg?.prot ?? 0,
+    meal_days: mealsAgg?.days ?? 0,
+    water_goal_days: waterDays?.days ?? 0,
+    workout_days: workoutDays?.days ?? 0,
+  };
+}

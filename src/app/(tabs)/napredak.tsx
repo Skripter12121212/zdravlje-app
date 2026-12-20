@@ -13,11 +13,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addCheckIn, getCheckIns } from '@/db/queries';
-import { todayStr, formatDateHr } from '@/lib/date';
+import { addCheckIn, getCheckIns, getProfile, getWeeklyStats, type WeeklyStats } from '@/db/queries';
+import { todayStr, formatDateHr, addDays } from '@/lib/date';
+import { waterGoalMl } from '@/lib/calc';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
-import type { CheckIn } from '@/lib/types';
+import type { CheckIn, Profile } from '@/lib/types';
 
 type PhotoSlot = 'front' | 'side' | 'back';
 const SLOT_LABEL: Record<PhotoSlot, string> = { front: 'Sprijeda', side: 'Sa strane', back: 'Straga' };
@@ -25,6 +26,8 @@ const SLOT_LABEL: Record<PhotoSlot, string> = { front: 'Sprijeda', side: 'Sa str
 export default function Napredak() {
   const db = useSQLiteContext();
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [weekly, setWeekly] = useState<WeeklyStats | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [weight, setWeight] = useState('');
   const [waist, setWaist] = useState('');
@@ -35,7 +38,13 @@ export default function Napredak() {
   });
 
   const load = useCallback(async () => {
+    const p = await getProfile(db);
+    setProfile(p);
     setCheckIns(await getCheckIns(db));
+    if (p) {
+      const from = addDays(todayStr(), -6);
+      setWeekly(await getWeeklyStats(db, from, todayStr(), waterGoalMl(p.weight_kg)));
+    }
   }, [db]);
 
   useFocusEffect(
@@ -80,6 +89,36 @@ export default function Napredak() {
         <TouchableOpacity style={styles.newBtn} onPress={() => setModalOpen(true)}>
           <Text style={styles.newBtnText}>+ Novi tjedni check-in</Text>
         </TouchableOpacity>
+
+        {weekly && profile && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Zadnjih 7 dana</Text>
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Prosjek kalorija</Text>
+              <Text style={styles.statsValue}>
+                {Math.round(weekly.avg_calories)} / {profile.calorie_target} kcal
+              </Text>
+            </View>
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Prosjek proteina</Text>
+              <Text style={styles.statsValue}>
+                {Math.round(weekly.avg_protein_g)} / {profile.protein_target_g} g
+              </Text>
+            </View>
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Dani s unesenim obrocima</Text>
+              <Text style={styles.statsValue}>{weekly.meal_days} / 7</Text>
+            </View>
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Dani s ispunjenim ciljem vode</Text>
+              <Text style={styles.statsValue}>{weekly.water_goal_days} / 7</Text>
+            </View>
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Dani s treningom</Text>
+              <Text style={styles.statsValue}>{weekly.workout_days} / 7</Text>
+            </View>
+          </View>
+        )}
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Trend kilaže</Text>
@@ -175,6 +214,15 @@ const styles = StyleSheet.create({
   newBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, gap: 10 },
   cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23' },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2F0',
+  },
+  statsLabel: { color: '#4F6A5C', fontSize: 13 },
+  statsValue: { color: '#1C2B23', fontWeight: '700', fontSize: 13 },
   empty: { color: '#7A8B82' },
   compareRow: { flexDirection: 'row', gap: 12 },
   compareCol: { flex: 1, alignItems: 'center', gap: 6 },
