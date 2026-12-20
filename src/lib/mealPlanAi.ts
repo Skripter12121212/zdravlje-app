@@ -91,7 +91,16 @@ async function callGemini(apiKey: string, prompt: string, schema: object): Promi
   return JSON.parse(text);
 }
 
-function buildProfileContext(profile: Profile, dislikes: string, prepDaysPerWeek: number): string {
+function buildProfileContext(
+  profile: Profile,
+  dislikes: string,
+  prepDaysPerWeek: number,
+  kitchenEquipment: string[]
+): string {
+  const equipmentLine =
+    kitchenEquipment.length > 0
+      ? kitchenEquipment.join(', ')
+      : 'nije navedeno, pretpostavi samo osnovni štednjak (bez pećnice, air fryera i sl.)';
   return `
 Profil korisnika:
 - cilj: ${profile.goal === 'mrsavljenje' ? 'mršavljenje' : profile.goal === 'misicna_masa' ? 'rast mišićne mase' : 'rekompozicija (mršavljenje + mišići)'}
@@ -99,6 +108,7 @@ Profil korisnika:
 - dnevni cilj proteina: ${profile.protein_target_g} g
 - alergije/namirnice koje ne jede: ${dislikes || 'nema navedenih'}
 - koliko dana tjedno ima vremena za kuhanje/pripremu hrane: ${prepDaysPerWeek} od 7 (ostale dane će jesti pripremljene obroke iz meal-prepa ili vrlo brze obroke)
+- oprema za kuhanje koju ima kod kuće: ${equipmentLine} — koristi ISKLJUČIVO recepte izvedive s tom opremom (npr. ako nema pećnicu, ne predlaži pečenje u pećnici; ako nema air fryer, ne predlaži air fryer recepte)
 - mjerne jedinice: metrički sustav (g, ml, kom), dućani su hrvatski (Konzum, Lidl, Kaufland, Spar)
 `;
 }
@@ -107,13 +117,14 @@ export async function generateWeeklyMealPlan(
   db: SQLiteDatabase,
   profile: Profile,
   dislikes: string,
-  prepDaysPerWeek: number
+  prepDaysPerWeek: number,
+  kitchenEquipment: string[]
 ): Promise<MealPlanData> {
   const apiKey = await getSetting(db, 'gemini_api_key');
   if (!apiKey) throw new MissingApiKeyError();
 
   const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%). Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
-${buildProfileContext(profile, dislikes, prepDaysPerWeek)}
+${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   return (await callGemini(apiKey, prompt, planSchema)) as MealPlanData;
@@ -124,13 +135,14 @@ export async function regenerateMeal(
   profile: Profile,
   dislikes: string,
   mealType: MealType,
-  reason: string
+  reason: string,
+  kitchenEquipment: string[]
 ): Promise<PlannedMeal> {
   const apiKey = await getSetting(db, 'gemini_api_key');
   if (!apiKey) throw new MissingApiKeyError();
 
   const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(profile.calorie_target / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
-${buildProfileContext(profile, dislikes, 7)}
+${buildProfileContext(profile, dislikes, 7, kitchenEquipment)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   const mealSchema = dayPlanSchema.properties.meals.items;

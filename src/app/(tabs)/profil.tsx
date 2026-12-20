@@ -17,7 +17,7 @@ import { formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { ProfileForm } from '@/components/ProfileForm';
-import type { Profile } from '@/lib/types';
+import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type Profile } from '@/lib/types';
 
 const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
@@ -31,6 +31,7 @@ export default function ProfilScreen() {
   const [aiSaved, setAiSaved] = useState(false);
   const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number[]>(DEFAULT_TRAINING_MINUTES);
+  const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
   const [trainingSaved, setTrainingSaved] = useState(false);
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
@@ -43,6 +44,8 @@ export default function ProfilScreen() {
     setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
     const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
     setTrainingMinutes(minutesRaw ? JSON.parse(minutesRaw) : DEFAULT_TRAINING_MINUTES);
+    const equipmentRaw = await getSetting(db, 'home_equipment');
+    setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
   }, [db]);
@@ -63,6 +66,7 @@ export default function ProfilScreen() {
   const saveTrainingSettings = async () => {
     await setSetting(db, 'focus_muscle_groups', JSON.stringify(focusGroups));
     await setSetting(db, 'training_minutes_per_weekday', JSON.stringify(trainingMinutes));
+    await setSetting(db, 'home_equipment', JSON.stringify(homeEquipment));
     setTrainingSaved(true);
     setTimeout(() => setTrainingSaved(false), 2000);
   };
@@ -70,6 +74,12 @@ export default function ProfilScreen() {
   function toggleFocusGroup(group: string) {
     setFocusGroups((groups) =>
       groups.includes(group) ? groups.filter((g) => g !== group) : [...groups, group]
+    );
+  }
+
+  function toggleHomeEquipment(item: string) {
+    setHomeEquipment((items) =>
+      items.includes(item) ? items.filter((i) => i !== item) : [...items, item]
     );
   }
 
@@ -229,6 +239,34 @@ export default function ProfilScreen() {
             </View>
           ))}
           <Text style={styles.helperText}>0 minuta znači da taj dan preskačeš trening bez obzira na raspored.</Text>
+
+          {profile.location === 'kuca' && (
+            <>
+              <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+                Oprema koju imaš kod kuće (tjelesna težina je uvijek dostupna)
+              </Text>
+              <View style={styles.chipRow}>
+                {HOME_EQUIPMENT.map((item) => {
+                  const active = homeEquipment.includes(item);
+                  return (
+                    <TouchableOpacity
+                      key={item}
+                      style={[styles.chip, active && styles.chipActive]}
+                      onPress={() => toggleHomeEquipment(item)}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {EXERCISE_EQUIPMENT_LABEL[item]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={styles.helperText}>
+                Ako ništa ne označiš, prikazuju se sve vježbe (pretpostavka da imaš sve). Označi što
+                stvarno imaš da ti trening prikazuje samo izvedive vježbe.
+              </Text>
+            </>
+          )}
 
           <TouchableOpacity style={styles.saveAiBtn} onPress={saveTrainingSettings}>
             <Text style={styles.saveAiBtnText}>{trainingSaved ? 'Spremljeno ✓' : 'Spremi postavke treninga'}</Text>

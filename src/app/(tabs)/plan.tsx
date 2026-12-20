@@ -18,6 +18,8 @@ import { MissingApiKeyError } from '@/lib/ai';
 import {
   DAY_LABEL_HR,
   DEPARTMENT_LABEL,
+  KITCHEN_EQUIPMENT,
+  KITCHEN_EQUIPMENT_LABEL,
   MEAL_TYPE_LABEL,
   type MealPlanData,
   type MealType,
@@ -30,6 +32,7 @@ export default function Plan() {
   const [plan, setPlan] = useState<MealPlanData | null>(null);
   const [dislikes, setDislikes] = useState('');
   const [prepDays, setPrepDays] = useState(3);
+  const [kitchenEquipment, setKitchenEquipment] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [showShoppingList, setShowShoppingList] = useState(false);
@@ -41,9 +44,17 @@ export default function Plan() {
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
     if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
+    const equipmentRaw = await getSetting(db, 'kitchen_equipment');
+    setKitchenEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     const existing = await getMealPlan(db, weekStart);
     setPlan(existing?.data ?? null);
   }, [db, weekStart]);
+
+  function toggleKitchenEquipment(item: string) {
+    setKitchenEquipment((items) =>
+      items.includes(item) ? items.filter((i) => i !== item) : [...items, item]
+    );
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -54,10 +65,11 @@ export default function Plan() {
   async function handleGenerate() {
     if (!profile) return;
     await setSetting(db, 'prep_days_per_week', String(prepDays));
+    await setSetting(db, 'kitchen_equipment', JSON.stringify(kitchenEquipment));
 
     setLoading(true);
     try {
-      const data = await generateWeeklyMealPlan(db, profile, dislikes, prepDays);
+      const data = await generateWeeklyMealPlan(db, profile, dislikes, prepDays, kitchenEquipment);
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
     } catch (err) {
@@ -72,7 +84,14 @@ export default function Plan() {
     const key = `${dayOffset}-${mealIndex}`;
     setSwapping(key);
     try {
-      const replacement = await regenerateMeal(db, profile, dislikes, mealType, 'korisnik je zatražio drugu opciju');
+      const replacement = await regenerateMeal(
+        db,
+        profile,
+        dislikes,
+        mealType,
+        'korisnik je zatražio drugu opciju',
+        kitchenEquipment
+      );
       const updated: MealPlanData = {
         ...plan,
         days: plan.days.map((d) =>
@@ -116,6 +135,25 @@ export default function Plan() {
               <Text style={styles.stepperBtnText}>+</Text>
             </TouchableOpacity>
           </View>
+
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Oprema za kuhanje koju imaš kod kuće</Text>
+          <View style={styles.chipRow}>
+            {KITCHEN_EQUIPMENT.map((item) => {
+              const active = kitchenEquipment.includes(item);
+              return (
+                <TouchableOpacity
+                  key={item}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => toggleKitchenEquipment(item)}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {KITCHEN_EQUIPMENT_LABEL[item]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <TouchableOpacity style={styles.generateBtn} onPress={handleGenerate} disabled={loading}>
             {loading ? (
               <ActivityIndicator color="#fff" />
@@ -217,6 +255,18 @@ const styles = StyleSheet.create({
   },
   stepperBtnText: { color: '#fff', fontSize: 20, fontWeight: '700' },
   stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center', color: '#1C2B23' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: '#D7E0DB',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+  },
+  chipActive: { backgroundColor: '#2E7D5B', borderColor: '#2E7D5B' },
+  chipText: { color: '#1C2B23', fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: '#fff' },
   generateBtn: {
     backgroundColor: '#2E7D5B',
     borderRadius: 10,

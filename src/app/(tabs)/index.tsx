@@ -65,6 +65,7 @@ export default function Home() {
   const [mealModalType, setMealModalType] = useState<MealType | null>(null);
   const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
+  const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     const [
@@ -82,6 +83,7 @@ export default function Home() {
       creatineStart,
       focusRaw,
       minutesRaw,
+      equipmentRaw,
     ] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
@@ -97,6 +99,7 @@ export default function Home() {
       getSetting(db, 'creatine_start_date'),
       getSetting(db, 'focus_muscle_groups'),
       getSetting(db, 'training_minutes_per_weekday'),
+      getSetting(db, 'home_equipment'),
     ]);
     setProfile(p);
     setWater(w);
@@ -111,6 +114,7 @@ export default function Home() {
     setCreatineEnabled(creatineEnabledRaw === '1');
     setCreatineStartDate(creatineStart);
     setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
+    setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
 
     const isTodayLoad = date === todayStr();
     if (minutesRaw) {
@@ -196,9 +200,12 @@ export default function Home() {
   const extras = meals.filter((m) => m.type === 'uzina');
 
   const dayType = getDayType(profile.days_per_week, date);
+  const equipmentFilter =
+    profile.location === 'teretana' || homeEquipment.length === 0 ? null : homeEquipment;
   const assigned = getExercisesForDayType(dayType, exercises, {
     focusGroups,
     minutesAvailable: trainingMinutes,
+    equipment: equipmentFilter,
   }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e);
 
   return (

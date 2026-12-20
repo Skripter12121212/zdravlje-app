@@ -37,6 +37,28 @@ export interface Meal {
   created_at: string;
 }
 
+export const EXERCISE_EQUIPMENT = [
+  'tjelesna_tezina',
+  'bucice',
+  'sipka',
+  'sipka_za_zgibove',
+  'guma',
+  'sprava',
+] as const;
+export type ExerciseEquipment = (typeof EXERCISE_EQUIPMENT)[number];
+
+/** Oprema koju korisnik bira da ima kod kuće (tjelesna težina je uvijek dostupna, pa nije ponuđena za odabir). */
+export const HOME_EQUIPMENT = EXERCISE_EQUIPMENT.filter((e) => e !== 'tjelesna_tezina');
+
+export const EXERCISE_EQUIPMENT_LABEL: Record<ExerciseEquipment, string> = {
+  tjelesna_tezina: 'Tjelesna težina',
+  bucice: 'Bučice',
+  sipka: 'Šipka s utezima',
+  sipka_za_zgibove: 'Šipka/prečka za zgibove',
+  guma: 'Guma za vježbanje (elastika)',
+  sprava: 'Sprave (npr. leg press, pregib nogu)',
+};
+
 export interface Exercise {
   id: number;
   name: string;
@@ -45,6 +67,7 @@ export interface Exercise {
   max_reps: number;
   increment_kg: number;
   is_custom: 0 | 1;
+  equipment: ExerciseEquipment;
 }
 
 export interface WorkoutSession {
@@ -139,3 +162,22 @@ export const DEPARTMENT_LABEL: Record<StoreDepartment, string> = {
 };
 
 export const DAY_LABEL_HR = ['Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota', 'Nedjelja'];
+
+export const KITCHEN_EQUIPMENT = [
+  'stednjak',
+  'pecnica',
+  'air_fryer',
+  'mikrovalna',
+  'rostilj',
+  'blender',
+] as const;
+export type KitchenEquipment = (typeof KITCHEN_EQUIPMENT)[number];
+
+export const KITCHEN_EQUIPMENT_LABEL: Record<KitchenEquipment, string> = {
+  stednjak: 'Štednjak',
+  pecnica: 'Pećnica',
+  air_fryer: 'Air fryer',
+  mikrovalna: 'Mikrovalna',
+  rostilj: 'Roštilj',
+  blender: 'Blender',
+};

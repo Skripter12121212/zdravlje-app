@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { ExerciseEquipment } from '@/lib/types';
 
 const SEED_EXERCISES: {
   name: string;
@@ -6,26 +7,29 @@ const SEED_EXERCISES: {
   min_reps: number;
   max_reps: number;
   increment_kg: number;
+  equipment: ExerciseEquipment;
 }[] = [
-  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5 },
-  { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5 },
-  { name: 'Mrtvo dizanje', muscle_group: 'Leđa', min_reps: 5, max_reps: 8, increment_kg: 2.5 },
-  { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5 },
-  { name: 'Potisak iznad glave', muscle_group: 'Ramena', min_reps: 6, max_reps: 10, increment_kg: 2 },
-  { name: 'Zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 1 },
-  { name: 'Biceps pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1 },
-  { name: 'Triceps ekstenzija', muscle_group: 'Triceps', min_reps: 10, max_reps: 15, increment_kg: 1 },
-  { name: 'Potisak nogama', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 5 },
-  { name: 'Pregib nogu', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5 },
-  { name: 'Hip thrust', muscle_group: 'Guzica', min_reps: 8, max_reps: 15, increment_kg: 5 },
-  { name: 'Bugarski čučanj', muscle_group: 'Guzica', min_reps: 8, max_reps: 12, increment_kg: 2.5 },
-  { name: 'Zakoračaj s utegom', muscle_group: 'Guzica', min_reps: 10, max_reps: 15, increment_kg: 2.5 },
-  { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1 },
-  { name: 'Čučanj s tijelom', muscle_group: 'Noge', min_reps: 10, max_reps: 25, increment_kg: 1 },
-  { name: 'Trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0 },
-  { name: 'Plank', muscle_group: 'Trbuh', min_reps: 30, max_reps: 90, increment_kg: 0 },
-  { name: 'Ruski twist', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0 },
-  { name: 'Bočna daska', muscle_group: 'Trbuh', min_reps: 20, max_reps: 60, increment_kg: 0 },
+  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
+  { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka' },
+  { name: 'Mrtvo dizanje', muscle_group: 'Leđa', min_reps: 5, max_reps: 8, increment_kg: 2.5, equipment: 'sipka' },
+  { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
+  { name: 'Potisak iznad glave', muscle_group: 'Ramena', min_reps: 6, max_reps: 10, increment_kg: 2, equipment: 'bucice' },
+  { name: 'Zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 1, equipment: 'sipka_za_zgibove' },
+  { name: 'Biceps pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice' },
+  { name: 'Triceps ekstenzija', muscle_group: 'Triceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice' },
+  { name: 'Potisak nogama', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 5, equipment: 'sprava' },
+  { name: 'Pregib nogu', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'sprava' },
+  { name: 'Hip thrust', muscle_group: 'Guzica', min_reps: 8, max_reps: 15, increment_kg: 5, equipment: 'bucice' },
+  { name: 'Bugarski čučanj', muscle_group: 'Guzica', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
+  { name: 'Zakoračaj s utegom', muscle_group: 'Guzica', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'bucice' },
+  { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina' },
+  { name: 'Čučanj s tijelom', muscle_group: 'Noge', min_reps: 10, max_reps: 25, increment_kg: 1, equipment: 'tjelesna_tezina' },
+  { name: 'Trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina' },
+  { name: 'Plank', muscle_group: 'Trbuh', min_reps: 30, max_reps: 90, increment_kg: 0, equipment: 'tjelesna_tezina' },
+  { name: 'Ruski twist', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina' },
+  { name: 'Bočna daska', muscle_group: 'Trbuh', min_reps: 20, max_reps: 60, increment_kg: 0, equipment: 'tjelesna_tezina' },
+  { name: 'Guma veslanje', muscle_group: 'Leđa', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma' },
+  { name: 'Guma biceps pregib', muscle_group: 'Biceps', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma' },
 ];
 
 export async function initDb(db: SQLiteDatabase): Promise<void> {
@@ -74,7 +78,8 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       min_reps INTEGER NOT NULL,
       max_reps INTEGER NOT NULL,
       increment_kg REAL NOT NULL,
-      is_custom INTEGER NOT NULL DEFAULT 0
+      is_custom INTEGER NOT NULL DEFAULT 0,
+      equipment TEXT NOT NULL DEFAULT 'tjelesna_tezina'
     );
 
     CREATE TABLE IF NOT EXISTS workout_sessions (
@@ -129,6 +134,8 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
     );
   `);
 
+  await migrateExercisesTable(db);
+
   const existingNames = await db.getAllAsync<{ name: string }>('SELECT name FROM exercises');
   const existingNameSet = new Set(existingNames.map((e) => e.name));
   const missing = SEED_EXERCISES.filter((ex) => !existingNameSet.has(ex.name));
@@ -136,15 +143,35 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
     await db.withTransactionAsync(async () => {
       for (const ex of missing) {
         await db.runAsync(
-          'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom) VALUES (?, ?, ?, ?, ?, 0)',
-          [ex.name, ex.muscle_group, ex.min_reps, ex.max_reps, ex.increment_kg]
+          'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom, equipment) VALUES (?, ?, ?, ?, ?, 0, ?)',
+          [ex.name, ex.muscle_group, ex.min_reps, ex.max_reps, ex.increment_kg, ex.equipment]
         );
       }
     });
   }
 
+  // Popravi equipment za vježbe koje su seedane prije dodavanja ovog stupca (sve bi inače ostale na defaultu 'tjelesna_tezina').
+  await db.withTransactionAsync(async () => {
+    for (const ex of SEED_EXERCISES) {
+      await db.runAsync('UPDATE exercises SET equipment = ? WHERE name = ? AND is_custom = 0', [
+        ex.equipment,
+        ex.name,
+      ]);
+    }
+  });
+
   await migrateProfileTable(db);
   await migrateMealsTable(db);
+}
+
+/** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
+async function migrateExercisesTable(db: SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(exercises)');
+  const names = new Set(columns.map((c) => c.name));
+
+  if (!names.has('equipment')) {
+    await db.execAsync("ALTER TABLE exercises ADD COLUMN equipment TEXT NOT NULL DEFAULT 'tjelesna_tezina'");
+  }
 }
 
 /** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */

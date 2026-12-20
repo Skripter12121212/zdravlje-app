@@ -50,14 +50,20 @@ export function getDayType(daysPerWeek: number, dateStr: string): DayType {
   return SPLIT_BY_DAYS[clamped][weekdayIndex];
 }
 
+function filterByEquipment(exercises: Exercise[], equipment?: string[] | null): Exercise[] {
+  if (equipment == null) return exercises;
+  return exercises.filter((e) => e.equipment === 'tjelesna_tezina' || equipment.includes(e.equipment));
+}
+
 export function getExercisesForDayType(
   dayType: DayType,
   exercises: Exercise[],
-  options?: { focusGroups?: string[] | null; minutesAvailable?: number | null }
+  options?: { focusGroups?: string[] | null; minutesAvailable?: number | null; equipment?: string[] | null }
 ): Exercise[] {
   if (dayType === 'odmor') return [];
   if (options?.minutesAvailable === 0) return [];
   const groups = MUSCLE_GROUPS_BY_TYPE[dayType];
+  const available = filterByEquipment(exercises, options?.equipment);
 
   let perGroupLimit = dayType === 'cijelo_tijelo' ? 1 : 2;
   if (options?.minutesAvailable != null) {
@@ -68,13 +74,19 @@ export function getExercisesForDayType(
 
   const result: Exercise[] = [];
   for (const group of groups) {
-    const matches = exercises.filter((e) => e.muscle_group === group);
+    const matches = available.filter((e) => e.muscle_group === group);
     const limit = options?.focusGroups?.includes(group) ? perGroupLimit + 1 : perGroupLimit;
     result.push(...matches.slice(0, limit));
   }
   return result;
 }
 
-export function getSubstitutes(exercise: Exercise, exercises: Exercise[]): Exercise[] {
-  return exercises.filter((e) => e.muscle_group === exercise.muscle_group && e.id !== exercise.id);
+export function getSubstitutes(
+  exercise: Exercise,
+  exercises: Exercise[],
+  equipment?: string[] | null
+): Exercise[] {
+  return filterByEquipment(exercises, equipment).filter(
+    (e) => e.muscle_group === exercise.muscle_group && e.id !== exercise.id
+  );
 }

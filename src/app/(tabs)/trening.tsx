@@ -38,6 +38,7 @@ export default function Trening() {
   const [substitutions, setSubstitutions] = useState<Record<number, number>>({});
   const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
+  const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [subsModalFor, setSubsModalFor] = useState<Exercise | null>(null);
   const [selected, setSelected] = useState<Exercise | null>(null);
@@ -58,11 +59,13 @@ export default function Trening() {
     const subsRaw = await getSetting(db, `subs_${date}`);
     setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
 
-    const [focusRaw, minutesRaw] = await Promise.all([
+    const [focusRaw, minutesRaw, equipmentRaw] = await Promise.all([
       getSetting(db, 'focus_muscle_groups'),
       getSetting(db, 'training_minutes_per_weekday'),
+      getSetting(db, 'home_equipment'),
     ]);
     setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
+    setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     if (minutesRaw) {
       const perWeekday: number[] = JSON.parse(minutesRaw);
       setTrainingMinutes(perWeekday[dayOffsetInWeek(date)] ?? null);
@@ -126,10 +129,14 @@ export default function Trening() {
   }
 
   const dayType = profile ? getDayType(profile.days_per_week, date) : 'odmor';
+  const equipmentFilter =
+    !profile || profile.location === 'teretana' || homeEquipment.length === 0 ? null : homeEquipment;
   const assigned = profile
-    ? getExercisesForDayType(dayType, exercises, { focusGroups, minutesAvailable: trainingMinutes }).map(
-        (e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e
-      )
+    ? getExercisesForDayType(dayType, exercises, {
+        focusGroups,
+        minutesAvailable: trainingMinutes,
+        equipment: equipmentFilter,
+      }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e)
     : [];
 
   const setsForSelected = selected
@@ -328,7 +335,7 @@ export default function Trening() {
             Zamijeni {subsModalFor?.name ?? ''} (npr. zbog ozljede)
           </Text>
           <FlatList
-            data={subsModalFor ? getSubstitutes(subsModalFor, exercises) : []}
+            data={subsModalFor ? getSubstitutes(subsModalFor, exercises, equipmentFilter) : []}
             keyExtractor={(item) => String(item.id)}
             ListEmptyComponent={
               <Text style={styles.empty}>Nema drugih vježbi za istu mišićnu skupinu.</Text>
