@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -30,7 +29,7 @@ export default function Plan() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [plan, setPlan] = useState<MealPlanData | null>(null);
   const [dislikes, setDislikes] = useState('');
-  const [prepDays, setPrepDays] = useState('3');
+  const [prepDays, setPrepDays] = useState(3);
   const [loading, setLoading] = useState(false);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [showShoppingList, setShowShoppingList] = useState(false);
@@ -41,7 +40,7 @@ export default function Plan() {
     setProfile(await getProfile(db));
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
-    if (savedPrepDays) setPrepDays(savedPrepDays);
+    if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
     const existing = await getMealPlan(db, weekStart);
     setPlan(existing?.data ?? null);
   }, [db, weekStart]);
@@ -54,16 +53,11 @@ export default function Plan() {
 
   async function handleGenerate() {
     if (!profile) return;
-    const days = parseInt(prepDays, 10);
-    if (!Number.isFinite(days) || days < 0 || days > 7) {
-      Alert.alert('Greška', 'Unesi broj dana za pripremu hrane između 0 i 7.');
-      return;
-    }
-    await setSetting(db, 'prep_days_per_week', String(days));
+    await setSetting(db, 'prep_days_per_week', String(prepDays));
 
     setLoading(true);
     try {
-      const data = await generateWeeklyMealPlan(db, profile, dislikes, days);
+      const data = await generateWeeklyMealPlan(db, profile, dislikes, prepDays);
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
     } catch (err) {
@@ -105,16 +99,23 @@ export default function Plan() {
           <Text style={styles.cardTitle}>Tjedni AI plan obroka</Text>
           <Text style={styles.helperText}>Tjedan od {formatDateHr(weekStart)}.</Text>
           <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
-            Koliko dana ovaj tjedan imaš vremena kuhati?
+            Koliko dana ovaj tjedan imaš vremena kuhati: {prepDays}
           </Text>
-          <TextInput
-            importantForAutofill="no"
-            style={styles.input}
-            value={prepDays}
-            onChangeText={setPrepDays}
-            keyboardType="number-pad"
-            placeholder="npr. 3"
-          />
+          <View style={styles.stepperRow}>
+            <TouchableOpacity
+              style={styles.stepperBtn}
+              onPress={() => setPrepDays((d) => Math.max(0, d - 1))}
+            >
+              <Text style={styles.stepperBtnText}>−</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepperValue}>{prepDays}</Text>
+            <TouchableOpacity
+              style={styles.stepperBtn}
+              onPress={() => setPrepDays((d) => Math.min(7, d + 1))}
+            >
+              <Text style={styles.stepperBtnText}>+</Text>
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity style={styles.generateBtn} onPress={handleGenerate} disabled={loading}>
             {loading ? (
               <ActivityIndicator color="#fff" />
@@ -205,14 +206,17 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23', marginBottom: 6 },
   helperText: { color: '#7A8B82', fontSize: 12 },
   fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
-  input: {
-    backgroundColor: '#F4F8F6',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: '#1C2B23',
-    fontSize: 15,
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stepperBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#2E7D5B',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  stepperBtnText: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center', color: '#1C2B23' },
   generateBtn: {
     backgroundColor: '#2E7D5B',
     borderRadius: 10,
