@@ -151,6 +151,7 @@ export default function Trening() {
         focusGroups,
         minutesAvailable: trainingMinutes,
         equipment: equipmentFilter,
+        date,
       }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e)
     : [];
 
@@ -182,7 +183,7 @@ export default function Trening() {
             <Text style={styles.suggestionTitle}>Prijedlog za danas</Text>
             <Text style={styles.suggestionValue}>
               {suggestion.weight_kg > 0 ? `${suggestion.weight_kg} kg` : 'Odaberi početnu kilažu'} ·{' '}
-              {suggestion.reps_target} ponavljanja
+              {suggestion.reps_target} {selected.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
             </Text>
             <Text style={styles.suggestionNote}>{suggestion.note}</Text>
             <Text style={styles.suggestionSets}>
@@ -237,7 +238,7 @@ export default function Trening() {
               <TextInput
                 importantForAutofill="no"
                 style={[styles.input, styles.third]}
-                placeholder="Ponavljanja"
+                placeholder={selected.tracking_type === 'time' ? 'Sekunde' : 'Ponavljanja'}
                 keyboardType="number-pad"
                 value={reps}
                 onChangeText={setReps}
@@ -318,7 +319,8 @@ export default function Trening() {
               <TouchableOpacity style={styles.planRowMain} onPress={() => { setSelected(item); setShowDemo(false); }}>
                 <Text style={styles.planRowText}>{item.name}</Text>
                 <Text style={styles.planRowMeta}>
-                  {item.muscle_group} · {targetSets} serije × {item.min_reps}-{item.max_reps} ponavljanja
+                  {item.muscle_group} · {targetSets} serije × {item.min_reps}-{item.max_reps}{' '}
+                  {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
                   {doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}
                 </Text>
               </TouchableOpacity>
@@ -371,7 +373,7 @@ export default function Trening() {
               >
                 <Text style={styles.exerciseName}>{item.name}</Text>
                 <Text style={styles.exerciseMeta}>
-                  {item.muscle_group} · {item.min_reps}-{item.max_reps} ponavljanja
+                  {item.muscle_group} · {item.min_reps}-{item.max_reps} {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
                 </Text>
               </TouchableOpacity>
             )}
@@ -404,7 +406,7 @@ export default function Trening() {
               >
                 <Text style={styles.exerciseName}>{item.name}</Text>
                 <Text style={styles.exerciseMeta}>
-                  {item.muscle_group} · {item.min_reps}-{item.max_reps} ponavljanja
+                  {item.muscle_group} · {item.min_reps}-{item.max_reps} {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
                 </Text>
               </TouchableOpacity>
             )}

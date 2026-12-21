@@ -19,12 +19,16 @@ export interface Suggestion {
  */
 export function suggestNextSession(exercise: Exercise, history: SessionSets[]): Suggestion {
   const last = history[0];
+  const isTime = exercise.tracking_type === 'time';
+  const unit = isTime ? 'sekundi' : 'ponavljanja';
 
   if (!last || last.sets.length === 0) {
     return {
       weight_kg: 0,
       reps_target: `${exercise.min_reps}-${exercise.max_reps}`,
-      note: 'Prvi put: odaberi kilažu s kojom sigurno možeš odraditi donji broj ponavljanja.',
+      note: isTime
+        ? 'Prvi put: pokušaj izdržati barem donju granicu vremena uz dobru tehniku.'
+        : 'Prvi put: odaberi kilažu s kojom sigurno možeš odraditi donji broj ponavljanja.',
       plateau: false,
     };
   }
@@ -41,17 +45,23 @@ export function suggestNextSession(exercise: Exercise, history: SessionSets[]): 
     return {
       weight_kg: lastWeight,
       reps_target: `${exercise.min_reps}-${exercise.max_reps}`,
-      note: 'Zastoj: 2-3 treninga bez napretka. Razmisli o promjeni raspona ponavljanja ili zamjenskoj vježbi.',
+      note: isTime
+        ? `Zastoj: 2-3 treninga bez napretka u trajanju. Razmisli o promjeni raspona ${unit} ili zamjenskoj vježbi.`
+        : 'Zastoj: 2-3 treninga bez napretka. Razmisli o promjeni raspona ponavljanja ili zamjenskoj vježbi.',
       plateau: true,
     };
   }
 
   if (allReachedTop && !anyAtFailure) {
     const jump = anyVeryEasy ? exercise.increment_kg * 2 : exercise.increment_kg;
+    const note =
+      isTime && exercise.increment_kg === 0
+        ? `Svi su setovi dosegli ${exercise.max_reps} ${unit} — probaj povećati raspon vremena ili dodati otpor.`
+        : `Svi su setovi dosegli ${exercise.max_reps} ${unit} — dižemo kilažu.`;
     return {
       weight_kg: round(lastWeight + jump),
       reps_target: `${exercise.min_reps}-${exercise.max_reps}`,
-      note: `Svi su setovi dosegli ${exercise.max_reps} ponavljanja — dižemo kilažu.`,
+      note,
       plateau: false,
     };
   }
@@ -60,7 +70,9 @@ export function suggestNextSession(exercise: Exercise, history: SessionSets[]): 
     return {
       weight_kg: lastWeight,
       reps_target: `${exercise.min_reps}-${exercise.max_reps}`,
-      note: 'Ostani na istoj kilaži i pokušaj odraditi više ponavljanja po setu.',
+      note: isTime
+        ? 'Ostani na istom opterećenju i pokušaj izdržati nešto duže po setu.'
+        : 'Ostani na istoj kilaži i pokušaj odraditi više ponavljanja po setu.',
       plateau: false,
     };
   }
@@ -68,7 +80,9 @@ export function suggestNextSession(exercise: Exercise, history: SessionSets[]): 
   return {
     weight_kg: lastWeight,
     reps_target: `${exercise.min_reps}-${exercise.max_reps}`,
-    note: 'Pokušaj dodati ponavljanje ili dva po setu prije sljedećeg povećanja kilaže.',
+    note: isTime
+      ? 'Pokušaj izdržati 5-10 sekundi duže po setu prije sljedećeg povećanja opterećenja.'
+      : 'Pokušaj dodati ponavljanje ili dva po setu prije sljedećeg povećanja kilaže.',
     plateau: false,
   };
 }

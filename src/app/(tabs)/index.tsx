@@ -212,6 +212,7 @@ export default function Home() {
     focusGroups,
     minutesAvailable: trainingMinutes,
     equipment: equipmentFilter,
+    date,
   }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e);
 
   return (

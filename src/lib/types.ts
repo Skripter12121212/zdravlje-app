@@ -66,6 +66,12 @@ export const EXERCISE_EQUIPMENT_LABEL: Record<ExerciseEquipment, string> = {
   sprava: 'Sprave u teretani (npr. leg press, pregib nogu)',
 };
 
+/**
+ * 'reps' = standardne vježbe na ponavljanja. 'time' = vježbe na vrijeme (plank, cardio) —
+ * min_reps/max_reps se tad tumače kao raspon sekundi, a ne broj ponavljanja.
+ */
+export type TrackingType = 'reps' | 'time';
+
 export interface Exercise {
   id: number;
   name: string;
@@ -75,6 +81,7 @@ export interface Exercise {
   increment_kg: number;
   is_custom: 0 | 1;
   equipment: ExerciseEquipment;
+  tracking_type: TrackingType;
 }
 
 export interface WorkoutSession {

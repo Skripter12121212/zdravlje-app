@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { ExerciseEquipment } from '@/lib/types';
+import type { ExerciseEquipment, TrackingType } from '@/lib/types';
 
 const SEED_EXERCISES: {
   name: string;
@@ -8,30 +8,81 @@ const SEED_EXERCISES: {
   max_reps: number;
   increment_kg: number;
   equipment: ExerciseEquipment;
+  tracking_type: TrackingType;
 }[] = [
-  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'klupa' },
-  { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka' },
-  { name: 'Mrtvo dizanje', muscle_group: 'Leđa', min_reps: 5, max_reps: 8, increment_kg: 2.5, equipment: 'sipka' },
-  { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
-  { name: 'Potisak iznad glave', muscle_group: 'Ramena', min_reps: 6, max_reps: 10, increment_kg: 2, equipment: 'bucice' },
-  { name: 'Zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 1, equipment: 'sipka_za_zgibove' },
-  { name: 'Biceps pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice' },
-  { name: 'Triceps ekstenzija', muscle_group: 'Triceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice' },
-  { name: 'Potisak nogama', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 5, equipment: 'sprava' },
-  { name: 'Pregib nogu', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'sprava' },
-  { name: 'Hip thrust', muscle_group: 'Guzica', min_reps: 8, max_reps: 15, increment_kg: 5, equipment: 'bucice' },
-  { name: 'Bugarski čučanj', muscle_group: 'Guzica', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice' },
-  { name: 'Zakoračaj s utegom', muscle_group: 'Guzica', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'bucice' },
-  { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina' },
-  { name: 'Čučanj s tijelom', muscle_group: 'Noge', min_reps: 10, max_reps: 25, increment_kg: 1, equipment: 'tjelesna_tezina' },
-  { name: 'Trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina' },
-  { name: 'Plank', muscle_group: 'Trbuh', min_reps: 30, max_reps: 90, increment_kg: 0, equipment: 'tjelesna_tezina' },
-  { name: 'Ruski twist', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina' },
-  { name: 'Bočna daska', muscle_group: 'Trbuh', min_reps: 20, max_reps: 60, increment_kg: 0, equipment: 'tjelesna_tezina' },
-  { name: 'Guma veslanje', muscle_group: 'Leđa', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma' },
-  { name: 'Guma biceps pregib', muscle_group: 'Biceps', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma' },
-  { name: 'Francuski potisak na klupi', muscle_group: 'Triceps', min_reps: 8, max_reps: 15, increment_kg: 1, equipment: 'klupa' },
-  { name: 'Preskakanje vijače', muscle_group: 'Noge', min_reps: 50, max_reps: 150, increment_kg: 0, equipment: 'vijaca' },
+  // --- Prsa ---
+  { name: 'Potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'klupa', tracking_type: 'reps' },
+  { name: 'Kosi potisak s klupe', muscle_group: 'Prsa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'klupa', tracking_type: 'reps' },
+  { name: 'Zaljubnice s bučicama', muscle_group: 'Prsa', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Sklekovi širokim hvatom', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Sklekovi s podignutim nogama', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+
+  // --- Noge ---
+  { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Prednji čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Čučanj s bučicom', muscle_group: 'Noge', min_reps: 8, max_reps: 15, increment_kg: 2.5, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Potisak nogama', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 5, equipment: 'sprava', tracking_type: 'reps' },
+  { name: 'Pregib nogu', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps' },
+  { name: 'Opružanje nogu na spravi', muscle_group: 'Noge', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps' },
+  { name: 'Rumunjsko mrtvo dizanje sa šipkom', muscle_group: 'Noge', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Čučanj s tijelom', muscle_group: 'Noge', min_reps: 10, max_reps: 25, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Preskakanje vijače', muscle_group: 'Noge', min_reps: 30, max_reps: 90, increment_kg: 0, equipment: 'vijaca', tracking_type: 'time' },
+
+  // --- Leđa ---
+  { name: 'Mrtvo dizanje', muscle_group: 'Leđa', min_reps: 5, max_reps: 8, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Veslanje sa šipkom u pretklonu', muscle_group: 'Leđa', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 1, equipment: 'sipka_za_zgibove', tracking_type: 'reps' },
+  { name: 'Lat povlačenje na spravi', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps' },
+  { name: 'Veslanje na spravi', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps' },
+  { name: 'Guma veslanje', muscle_group: 'Leđa', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma', tracking_type: 'reps' },
+  { name: 'Superman', muscle_group: 'Leđa', min_reps: 20, max_reps: 40, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'time' },
+
+  // --- Ramena ---
+  { name: 'Potisak iznad glave', muscle_group: 'Ramena', min_reps: 6, max_reps: 10, increment_kg: 2, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Potisak sa šipkom iznad glave', muscle_group: 'Ramena', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Arnoldov potisak', muscle_group: 'Ramena', min_reps: 8, max_reps: 12, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Bočno podizanje bučica', muscle_group: 'Ramena', min_reps: 12, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Zaklon pretklon bučicama', muscle_group: 'Ramena', min_reps: 12, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Guma povlačenje za ramena', muscle_group: 'Ramena', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma', tracking_type: 'reps' },
+
+  // --- Biceps (dugla, kratka glava, brahialis) ---
+  { name: 'Biceps pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Pregib sa šipkom', muscle_group: 'Biceps', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Hammer pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Koncentracijski pregib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Pregib na klupi uz nagib', muscle_group: 'Biceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'klupa', tracking_type: 'reps' },
+  { name: 'Guma biceps pregib', muscle_group: 'Biceps', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma', tracking_type: 'reps' },
+
+  // --- Triceps ---
+  { name: 'Triceps ekstenzija', muscle_group: 'Triceps', min_reps: 10, max_reps: 15, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Francuski potisak na klupi', muscle_group: 'Triceps', min_reps: 8, max_reps: 15, increment_kg: 1, equipment: 'klupa', tracking_type: 'reps' },
+  { name: 'Uski potisak sa šipkom', muscle_group: 'Triceps', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps' },
+  { name: 'Zgibovi na klupi uskim hvatom', muscle_group: 'Triceps', min_reps: 8, max_reps: 15, increment_kg: 1, equipment: 'klupa', tracking_type: 'reps' },
+  { name: 'Triceps ekstenzija s gumom', muscle_group: 'Triceps', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma', tracking_type: 'reps' },
+
+  // --- Guzica ---
+  { name: 'Hip thrust', muscle_group: 'Guzica', min_reps: 8, max_reps: 15, increment_kg: 5, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Bugarski čučanj', muscle_group: 'Guzica', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Zakoračaj s utegom', muscle_group: 'Guzica', min_reps: 10, max_reps: 15, increment_kg: 2.5, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Rumunjsko mrtvo dizanje s bučicama', muscle_group: 'Guzica', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Guzični most', muscle_group: 'Guzica', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Guma kick-back', muscle_group: 'Guzica', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma', tracking_type: 'reps' },
+
+  // --- Trbuh (dio na vrijeme) ---
+  { name: 'Trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Plank', muscle_group: 'Trbuh', min_reps: 30, max_reps: 90, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'time' },
+  { name: 'Ruski twist', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Bočna daska', muscle_group: 'Trbuh', min_reps: 20, max_reps: 60, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'time' },
+  { name: 'Podizanje nogu u visu', muscle_group: 'Trbuh', min_reps: 8, max_reps: 15, increment_kg: 0, equipment: 'sipka_za_zgibove', tracking_type: 'reps' },
+  { name: 'Biciklistički trbušnjaci', muscle_group: 'Trbuh', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Penjač (mountain climbers)', muscle_group: 'Trbuh', min_reps: 30, max_reps: 60, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'time' },
+
+  // --- Listovi ---
+  { name: 'Uspon na prste stojeći', muscle_group: 'Listovi', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps' },
+  { name: 'Uspon na prste s bučicama', muscle_group: 'Listovi', min_reps: 12, max_reps: 20, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps' },
+  { name: 'Uspon na prste na spravi', muscle_group: 'Listovi', min_reps: 12, max_reps: 20, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps' },
 ];
 
 export async function initDb(db: SQLiteDatabase): Promise<void> {
@@ -81,7 +132,8 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       max_reps INTEGER NOT NULL,
       increment_kg REAL NOT NULL,
       is_custom INTEGER NOT NULL DEFAULT 0,
-      equipment TEXT NOT NULL DEFAULT 'tjelesna_tezina'
+      equipment TEXT NOT NULL DEFAULT 'tjelesna_tezina',
+      tracking_type TEXT NOT NULL DEFAULT 'reps'
     );
 
     CREATE TABLE IF NOT EXISTS workout_sessions (
@@ -145,20 +197,21 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
     await db.withTransactionAsync(async () => {
       for (const ex of missing) {
         await db.runAsync(
-          'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom, equipment) VALUES (?, ?, ?, ?, ?, 0, ?)',
-          [ex.name, ex.muscle_group, ex.min_reps, ex.max_reps, ex.increment_kg, ex.equipment]
+          'INSERT INTO exercises (name, muscle_group, min_reps, max_reps, increment_kg, is_custom, equipment, tracking_type) VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
+          [ex.name, ex.muscle_group, ex.min_reps, ex.max_reps, ex.increment_kg, ex.equipment, ex.tracking_type]
         );
       }
     });
   }
 
-  // Popravi equipment za vježbe koje su seedane prije dodavanja ovog stupca (sve bi inače ostale na defaultu 'tjelesna_tezina').
+  // Popravi equipment/tracking_type za vježbe koje su seedane prije dodavanja ovih stupaca
+  // (sve bi inače ostale na defaultu).
   await db.withTransactionAsync(async () => {
     for (const ex of SEED_EXERCISES) {
-      await db.runAsync('UPDATE exercises SET equipment = ? WHERE name = ? AND is_custom = 0', [
-        ex.equipment,
-        ex.name,
-      ]);
+      await db.runAsync(
+        'UPDATE exercises SET equipment = ?, tracking_type = ?, min_reps = ?, max_reps = ? WHERE name = ? AND is_custom = 0',
+        [ex.equipment, ex.tracking_type, ex.min_reps, ex.max_reps, ex.name]
+      );
     }
   });
 
@@ -173,6 +226,9 @@ async function migrateExercisesTable(db: SQLiteDatabase): Promise<void> {
 
   if (!names.has('equipment')) {
     await db.execAsync("ALTER TABLE exercises ADD COLUMN equipment TEXT NOT NULL DEFAULT 'tjelesna_tezina'");
+  }
+  if (!names.has('tracking_type')) {
+    await db.execAsync("ALTER TABLE exercises ADD COLUMN tracking_type TEXT NOT NULL DEFAULT 'reps'");
   }
 }
 
