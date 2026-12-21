@@ -119,7 +119,7 @@ export default function Trening() {
   async function handleAddSet() {
     if (!selected || !sessionId) return;
     const repsNum = parseInt(reps, 10);
-    const weightNum = parseFloat(weight);
+    const weightNum = selected.increment_kg === 0 ? 0 : parseFloat(weight);
     const rirNum = rir.trim() === '' ? null : parseInt(rir, 10);
     if (!Number.isFinite(repsNum) || !Number.isFinite(weightNum)) return;
 
@@ -199,7 +199,9 @@ export default function Trening() {
           <View style={[styles.suggestionBox, suggestion.plateau && styles.suggestionWarn]}>
             <Text style={styles.suggestionTitle}>Prijedlog za danas</Text>
             <Text style={styles.suggestionValue}>
-              {suggestion.weight_kg > 0 ? `${suggestion.weight_kg} kg` : 'Odaberi početnu kilažu'} ·{' '}
+              {selected.increment_kg > 0
+                ? `${suggestion.weight_kg > 0 ? `${suggestion.weight_kg} kg` : 'Odaberi početnu kilažu'} · `
+                : ''}
               {suggestion.reps_target} {selected.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
             </Text>
             <Text style={styles.suggestionNote}>{suggestion.note}</Text>
@@ -241,14 +243,16 @@ export default function Trening() {
         {isToday && (
           <View style={styles.form}>
             <View style={styles.row}>
-              <TextInput
-                importantForAutofill="no"
-                style={[styles.input, styles.third]}
-                placeholder="Kg"
-                keyboardType="decimal-pad"
-                value={weight}
-                onChangeText={setWeight}
-              />
+              {selected.increment_kg > 0 && (
+                <TextInput
+                  importantForAutofill="no"
+                  style={[styles.input, styles.third]}
+                  placeholder="Kg"
+                  keyboardType="decimal-pad"
+                  value={weight}
+                  onChangeText={setWeight}
+                />
+              )}
               <TextInput
                 importantForAutofill="no"
                 style={[styles.input, styles.third]}
@@ -281,7 +285,10 @@ export default function Trening() {
           renderItem={({ item }) => (
             <View style={styles.setRow}>
               <Text style={styles.setText}>Serija {item.set_number}</Text>
-              <Text style={styles.setText}>{item.weight_kg} kg × {item.reps}</Text>
+              <Text style={styles.setText}>
+                {selected.increment_kg > 0 ? `${item.weight_kg} kg × ` : ''}
+                {item.reps} {selected.tracking_type === 'time' ? 's' : 'pon.'}
+              </Text>
               <Text style={styles.setText}>{item.rir !== null ? `RIR ${item.rir}` : '—'}</Text>
             </View>
           )}
