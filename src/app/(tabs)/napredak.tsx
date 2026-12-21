@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -13,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addCheckIn,
@@ -34,6 +36,7 @@ import {
   cardioGoalMinutes,
   waterGoalMl,
 } from '@/lib/calc';
+import { describeProgressPhotos, MissingApiKeyError } from '@/lib/ai';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
 import {
@@ -68,6 +71,9 @@ export default function Napredak() {
     thigh_cm: '',
   });
   const [chartField, setChartField] = useState<MeasurementField>('waist_cm');
+  const [photoAnalysis, setPhotoAnalysis] = useState('');
+  const [analyzingPhotos, setAnalyzingPhotos] = useState(false);
+  const [photoAnalysisError, setPhotoAnalysisError] = useState('');
   const [photos, setPhotos] = useState<Record<PhotoSlot, string | null>>({
     front: null,
     side: null,
@@ -93,6 +99,28 @@ export default function Napredak() {
   async function handlePickPhoto(slot: PhotoSlot) {
     const uri = await pickAndStorePhoto('camera', slot);
     if (uri) setPhotos((p) => ({ ...p, [slot]: uri }));
+  }
+
+  async function handleAnalyzePhotos(beforeUri: string, afterUri: string) {
+    setAnalyzingPhotos(true);
+    setPhotoAnalysisError('');
+    setPhotoAnalysis('');
+    try {
+      const [base64Before, base64After] = await Promise.all([
+        readAsStringAsync(beforeUri, { encoding: EncodingType.Base64 }),
+        readAsStringAsync(afterUri, { encoding: EncodingType.Base64 }),
+      ]);
+      const comment = await describeProgressPhotos(db, base64Before, base64After);
+      setPhotoAnalysis(comment);
+    } catch (err) {
+      setPhotoAnalysisError(
+        err instanceof MissingApiKeyError
+          ? err.message
+          : 'Analiza nije uspjela. Provjeri internetsku vezu i API ključ u Profilu.'
+      );
+    } finally {
+      setAnalyzingPhotos(false);
+    }
   }
 
   async function handleSave() {
@@ -298,6 +326,26 @@ export default function Napredak() {
                 )}
               </View>
             </View>
+
+            {previous.photo_front && latest.photo_front && (
+              <>
+                <TouchableOpacity
+                  style={[styles.photoBtnSmall, analyzingPhotos && styles.disabledBtn]}
+                  onPress={() => handleAnalyzePhotos(previous.photo_front!, latest.photo_front!)}
+                  disabled={analyzingPhotos}
+                >
+                  {analyzingPhotos ? (
+                    <ActivityIndicator color="#2E7D5B" />
+                  ) : (
+                    <Text style={styles.photoBtnSmallText}>
+                      {photoAnalysis ? 'Analiziraj ponovno (AI)' : 'Opiši razliku (AI)'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+                {photoAnalysis ? <Text style={styles.helperText}>{photoAnalysis}</Text> : null}
+                {photoAnalysisError ? <Text style={styles.errorText}>{photoAnalysisError}</Text> : null}
+              </>
+            )}
           </View>
         )}
 
@@ -418,7 +466,11 @@ const styles = StyleSheet.create({
   },
   historyDate: { color: '#1C2B23', fontWeight: '600' },
   historyMeta: { color: '#4F6A5C' },
-  helperText: { fontSize: 12, color: '#7A8B82' },
+  helperText: { fontSize: 12, color: '#7A8B82', marginTop: 4, lineHeight: 17 },
+  errorText: { fontSize: 12, color: '#C0392B', marginTop: 4 },
+  photoBtnSmall: { alignSelf: 'flex-start', marginTop: 10 },
+  photoBtnSmallText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  disabledBtn: { opacity: 0.6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#F4F1EC' },
   chipActive: { backgroundColor: '#FBE4D2' },

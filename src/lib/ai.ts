@@ -174,6 +174,44 @@ export async function analyzeCreatineProduct(
   };
 }
 
+/**
+ * Uspoređuje dvije fotografije napretka (prva i zadnja) i opisno (BEZ brojki — fotografija nije
+ * pouzdan izvor za % masti ili mjere, vidi calc.ts) komentira vidljivu promjenu. Čisto tekstualno,
+ * da korisnik dobije dodatni, ljudski kontekst uz stvarno izmjerene podatke, ne umjesto njih.
+ */
+export async function describeProgressPhotos(
+  db: SQLiteDatabase,
+  base64Before: string,
+  base64After: string
+): Promise<string> {
+  const apiKey = await getSetting(db, 'gemini_api_key');
+  if (!apiKey) throw new MissingApiKeyError();
+
+  const prompt =
+    'Ovo su dvije fotografije iste osobe radi praćenja fitness napretka — prva je starija, druga ' +
+    'novija. Napiši KRATAK (2-3 rečenice), iskren, opisni komentar na hrvatskom o vidljivoj razlici ' +
+    '(npr. definicija, struk, držanje, mišićni tonus). NE IZMIŠLJAJ brojke, postotke tjelesne masti ' +
+    'ni mjere u cm — to nije pouzdano procijeniti sa slike. Ako nema jasne vidljive razlike, iskreno ' +
+    'to i reci (npr. "Teško je vidjeti jasnu razliku na slikama, ali to ne znači da napretka nema — ' +
+    'drži se mjerenja i kilaže."), nemoj izmišljati napredak koji ne vidiš. Odgovori isključivo ' +
+    'JSON stringom (samo tekst komentara, bez navodnika oko cijelog odgovora).';
+
+  const parsed = await callGemini(
+    apiKey,
+    [
+      { text: prompt },
+      { inline_data: { mime_type: 'image/jpeg', data: base64Before } },
+      { inline_data: { mime_type: 'image/jpeg', data: base64After } },
+    ],
+    { type: 'STRING' }
+  );
+
+  if (typeof parsed !== 'string' || !parsed.trim()) {
+    throw new Error('AI odgovor nije sadržavao tekst.');
+  }
+  return parsed.trim();
+}
+
 /** Prepoznaje opremu za vježbanje iz slobodnog opisa (npr. "imam bučice do 20kg i traku za otpor"). */
 export async function recognizeHomeEquipment(
   db: SQLiteDatabase,
