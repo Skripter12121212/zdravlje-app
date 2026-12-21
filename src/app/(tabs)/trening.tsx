@@ -26,6 +26,8 @@ import {
 } from '@/db/queries';
 import { addDays, dayLabelHr, dayOffsetInWeek, todayStr } from '@/lib/date';
 import { openFormVideo } from '@/lib/exerciseVideo';
+import { hasExerciseDemo } from '@/lib/exerciseDemo';
+import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import {
   DAY_TYPE_LABEL,
@@ -51,6 +53,7 @@ export default function Trening() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [subsModalFor, setSubsModalFor] = useState<Exercise | null>(null);
   const [selected, setSelected] = useState<Exercise | null>(null);
+  const [showDemo, setShowDemo] = useState(false);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessionSets, setSessionSets] = useState<WorkoutSet[]>([]);
@@ -134,7 +137,10 @@ export default function Trening() {
     setSubstitutions(updated);
     await setSetting(db, `subs_${date}`, JSON.stringify(updated));
     setSubsModalFor(null);
-    if (selected?.id === original.id) setSelected(replacement);
+    if (selected?.id === original.id) {
+      setSelected(replacement);
+      setShowDemo(false);
+    }
   }
 
   const dayType = profile ? getDayType(profile.days_per_week, date) : 'odmor';
@@ -200,10 +206,22 @@ export default function Trening() {
           </View>
         )}
 
-        <TouchableOpacity style={styles.howToBtn} onPress={() => openFormVideo(selected.name)}>
-          <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
-          <Text style={styles.howToBtnText}>Kako se pravilno radi (video)</Text>
-        </TouchableOpacity>
+        {hasExerciseDemo(selected.name) ? (
+          <>
+            <TouchableOpacity style={styles.howToBtn} onPress={() => setShowDemo((v) => !v)}>
+              <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
+              <Text style={styles.howToBtnText}>
+                {showDemo ? 'Sakrij ispravnu tehniku' : 'Pogledaj ispravnu tehniku'}
+              </Text>
+            </TouchableOpacity>
+            {showDemo && <ExerciseDemo key={selected.name} exerciseName={selected.name} />}
+          </>
+        ) : (
+          <TouchableOpacity style={styles.howToBtn} onPress={() => openFormVideo(selected.name)}>
+            <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
+            <Text style={styles.howToBtnText}>Kako se pravilno radi (video)</Text>
+          </TouchableOpacity>
+        )}
 
         {isToday && (
           <View style={styles.form}>
@@ -297,7 +315,7 @@ export default function Trening() {
           const targetSets = getTargetSets(focusGroups.includes(item.muscle_group));
           return (
             <View style={styles.planRow}>
-              <TouchableOpacity style={styles.planRowMain} onPress={() => setSelected(item)}>
+              <TouchableOpacity style={styles.planRowMain} onPress={() => { setSelected(item); setShowDemo(false); }}>
                 <Text style={styles.planRowText}>{item.name}</Text>
                 <Text style={styles.planRowMeta}>
                   {item.muscle_group} · {targetSets} serije × {item.min_reps}-{item.max_reps} ponavljanja
@@ -320,7 +338,7 @@ export default function Trening() {
             {exercisesDoneToday
               .filter((e) => !assigned.find((a) => a.id === e.id))
               .map((ex) => (
-                <TouchableOpacity key={ex.id} style={styles.doneRow} onPress={() => setSelected(ex)}>
+                <TouchableOpacity key={ex.id} style={styles.doneRow} onPress={() => { setSelected(ex); setShowDemo(false); }}>
                   <Text style={styles.doneRowText}>{ex.name}</Text>
                   <Text style={styles.doneRowMeta}>
                     {sessionSets.filter((s) => s.exercise_id === ex.id).length} serija
@@ -347,6 +365,7 @@ export default function Trening() {
                 style={styles.exerciseRow}
                 onPress={() => {
                   setSelected(item);
+                  setShowDemo(false);
                   setPickerOpen(false);
                 }}
               >
