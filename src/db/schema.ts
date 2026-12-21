@@ -162,6 +162,11 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       date TEXT NOT NULL,
       weight_kg REAL NOT NULL,
       waist_cm REAL,
+      neck_cm REAL,
+      chest_cm REAL,
+      hips_cm REAL,
+      biceps_cm REAL,
+      thigh_cm REAL,
       photo_front TEXT,
       photo_side TEXT,
       photo_back TEXT,
@@ -227,6 +232,7 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
 
   await migrateProfileTable(db);
   await migrateMealsTable(db);
+  await migrateCheckinsTable(db);
 }
 
 /** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
@@ -265,5 +271,17 @@ async function migrateMealsTable(db: SQLiteDatabase): Promise<void> {
 
   if (!names.has('type')) {
     await db.execAsync("ALTER TABLE meals ADD COLUMN type TEXT NOT NULL DEFAULT 'uzina'");
+  }
+}
+
+/** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
+async function migrateCheckinsTable(db: SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(checkins)');
+  const names = new Set(columns.map((c) => c.name));
+
+  for (const col of ['neck_cm', 'chest_cm', 'hips_cm', 'biceps_cm', 'thigh_cm']) {
+    if (!names.has(col)) {
+      await db.execAsync(`ALTER TABLE checkins ADD COLUMN ${col} REAL`);
+    }
   }
 }

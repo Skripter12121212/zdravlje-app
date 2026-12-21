@@ -139,11 +139,30 @@ export interface CheckIn {
   date: string;
   weight_kg: number;
   waist_cm: number | null;
+  /** Vrat — uz struk i kukove koristi se za procjenu % tjelesne masti (US Navy metoda). */
+  neck_cm: number | null;
+  chest_cm: number | null;
+  /** Kukovi — kod žena potrebni (uz vrat i struk) za procjenu % tjelesne masti. */
+  hips_cm: number | null;
+  biceps_cm: number | null;
+  thigh_cm: number | null;
   photo_front: string | null;
   photo_side: string | null;
   photo_back: string | null;
   created_at: string;
 }
+
+export const MEASUREMENT_FIELDS = ['waist_cm', 'chest_cm', 'hips_cm', 'biceps_cm', 'thigh_cm', 'neck_cm'] as const;
+export type MeasurementField = (typeof MEASUREMENT_FIELDS)[number];
+
+export const MEASUREMENT_LABEL: Record<MeasurementField, string> = {
+  waist_cm: 'Struk',
+  chest_cm: 'Grudi',
+  hips_cm: 'Kukovi',
+  biceps_cm: 'Bicepsi',
+  thigh_cm: 'Bedra',
+  neck_cm: 'Vrat',
+};
 
 export type MealType = 'dorucak' | 'rucak' | 'vecera' | 'uzina';
 export type StoreDepartment =

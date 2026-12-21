@@ -300,12 +300,17 @@ export async function addCheckIn(
   checkIn: Omit<CheckIn, 'id' | 'created_at'>
 ): Promise<void> {
   await db.runAsync(
-    `INSERT INTO checkins (date, weight_kg, waist_cm, photo_front, photo_side, photo_back, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO checkins (date, weight_kg, waist_cm, neck_cm, chest_cm, hips_cm, biceps_cm, thigh_cm, photo_front, photo_side, photo_back, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       checkIn.date,
       checkIn.weight_kg,
       checkIn.waist_cm,
+      checkIn.neck_cm,
+      checkIn.chest_cm,
+      checkIn.hips_cm,
+      checkIn.biceps_cm,
+      checkIn.thigh_cm,
       checkIn.photo_front,
       checkIn.photo_side,
       checkIn.photo_back,
@@ -384,6 +389,24 @@ export async function logCreatineTaken(db: SQLiteDatabase, date: string, time: s
 
 export async function unlogCreatine(db: SQLiteDatabase, date: string): Promise<void> {
   await db.runAsync('DELETE FROM creatine_logs WHERE date = ?', [date]);
+}
+
+/**
+ * Kalorije/proteini po danu (samo dani gdje je unesen barem jedan obrok) — koristi se za
+ * prepoznavanje popuštanja (odsustvo unosa ili uzastopno promašivanje cilja).
+ */
+export async function getMealTotalsByDate(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<Record<string, { calories: number; protein_g: number }>> {
+  const rows = await db.getAllAsync<{ date: string; cal: number | null; prot: number | null }>(
+    'SELECT date, SUM(calories) as cal, SUM(protein_g) as prot FROM meals WHERE date BETWEEN ? AND ? GROUP BY date',
+    [fromDate, toDate]
+  );
+  const result: Record<string, { calories: number; protein_g: number }> = {};
+  for (const r of rows) result[r.date] = { calories: r.cal ?? 0, protein_g: r.prot ?? 0 };
+  return result;
 }
 
 // ---- Aktivnost / motivacija ----

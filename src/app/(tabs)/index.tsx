@@ -22,10 +22,12 @@ import {
   getActivityDates,
   getCardioForDate,
   getCardioMinutesForRange,
+  getCheckIns,
   getCreatineLogForDate,
   getDailyTotals,
   getExercises,
   getMealsForDate,
+  getMealTotalsByDate,
   getProfile,
   getSetsForDate,
   getSetting,
@@ -37,8 +39,16 @@ import {
 import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
 import { cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
 import { recommendedCreatineDoseG } from '@/lib/creatine';
-import { addDays, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
-import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
+import { addDays, daysBetween, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
+import {
+  computeStreak,
+  isSlipping,
+  motivationalMessage,
+  pickProgressQuote,
+  type DayGoalStatus,
+  type Streak,
+} from '@/lib/motivation';
+import { ProgressBoostModal } from '@/components/ProgressBoostModal';
 import { cancelCreatineReminders, scheduleCreatineReminders } from '@/lib/notifications';
 import {
   DAY_TYPE_LABEL,
@@ -57,6 +67,7 @@ import {
   MEAL_TYPE_LABEL,
   type CardioLog,
   type CardioType,
+  type CheckIn,
   type Exercise,
   type Meal,
   type MealType,
@@ -92,6 +103,8 @@ export default function Home() {
   const [weekCardioMinutes, setWeekCardioMinutes] = useState(0);
   const [cardioDuration, setCardioDuration] = useState('');
   const [cardioType, setCardioType] = useState<CardioType>('hodanje');
+  const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+  const [progressBoostVisible, setProgressBoostVisible] = useState(false);
 
   const load = useCallback(async () => {
     const [
@@ -161,6 +174,36 @@ export default function Home() {
       if (!existingIds) {
         const ids = await scheduleCreatineReminders(12);
         await setSetting(db, `creatine_reminder_ids_${date}`, JSON.stringify(ids));
+      }
+    }
+
+    // Ako je korisnik barem 4 dana u aplikaciji i prepoznato je "popuštanje" (vidi isSlipping),
+    // pri sljedećem otvaranju (najviše jednom dnevno) prikaže se usporedba napretka + motivacija,
+    // umjesto samo brojki. Bez AI poziva — čisto na temelju stvarno unesenih podataka.
+    if (isTodayLoad && p) {
+      const allCheckIns = await getCheckIns(db);
+      setCheckIns(allCheckIns);
+
+      const oldEnoughInstall = daysBetween(p.created_at.slice(0, 10), todayStr()) >= 4;
+      const lastShown = await getSetting(db, 'progress_boost_last_shown');
+      if (allCheckIns.length > 0 && oldEnoughInstall && lastShown !== todayStr()) {
+        const from = addDays(todayStr(), -6);
+        const mealTotals = await getMealTotalsByDate(db, from, todayStr());
+        const days: DayGoalStatus[] = [];
+        for (let d = from; d <= todayStr(); d = addDays(d, 1)) {
+          const entry = mealTotals[d];
+          days.push({
+            date: d,
+            hasMeals: !!entry,
+            caloriesOffPct: entry ? Math.abs(entry.calories - p.calorie_target) / p.calorie_target : null,
+            proteinOffPct: entry ? Math.abs(entry.protein_g - p.protein_target_g) / p.protein_target_g : null,
+          });
+        }
+
+        if (isSlipping(days)) {
+          await setSetting(db, 'progress_boost_last_shown', todayStr());
+          setProgressBoostVisible(true);
+        }
       }
     }
   }, [db, date]);
@@ -553,6 +596,16 @@ export default function Home() {
           mealType={mealModalType}
           onClose={() => setMealModalType(null)}
           onSaved={load}
+        />
+      )}
+
+      {checkIns.length > 0 && (
+        <ProgressBoostModal
+          visible={progressBoostVisible}
+          firstCheckIn={checkIns[0]}
+          latestCheckIn={checkIns[checkIns.length - 1]}
+          quote={pickProgressQuote()}
+          onClose={() => setProgressBoostVisible(false)}
         />
       )}
     </SafeAreaView>

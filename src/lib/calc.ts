@@ -20,6 +20,11 @@ export interface CalorieInput {
    * — ispravlja formulu prema stvarnom, individualnom metabolizmu kad se vidi da se ne poklapa.
    */
   metabolism_adjustment_kcal?: number;
+  /**
+   * Procijenjeni % tjelesne masti (vidi calculateBodyFatPercent) — kad je poznat, proteini se
+   * računaju po nemasnoj masi (ISSN, preciznije) umjesto po ukupnoj kilaži.
+   */
+  body_fat_percent?: number | null;
 }
 
 export interface CalorieResult {
@@ -105,6 +110,50 @@ function proteinPerKg(goal: Goal): number {
 }
 
 /**
+ * Proteini po KG NEMASNE MASE (ne ukupne kilaže) — koristi se samo kad je poznat % tjelesne
+ * masti. ISSN (Jäger i sur. 2017, pridruženi rad o dijetama) navodi 2.3-3.1 g/kg nemasne mase
+ * dnevno za osobe koje treniraju snagu u kalorijskom deficitu, radi očuvanja mišićne mase —
+ * ovdje se koristi sredina tog raspona. Za čistu izgradnju mase (surplus) taj specifični raspon
+ * ne vrijedi (odnosi se na deficit), pa se za 'misicna_masa' zadržava postojeći izračun po
+ * ukupnoj kilaži (proteinPerKg) bez obzira na % masti.
+ */
+function proteinPerKgLeanMass(goal: Goal): number {
+  if (goal === 'mrsavljenje') return 2.7;
+  return 2.4; // 'oboje' — rekompozicija je blaži deficit, malo niže od čistog mršavljenja
+}
+
+/**
+ * Procjena % tjelesne masti bez skupe opreme — US Navy metoda (Hodgdon & Beckett 1984), validirana
+ * i u kliničkoj upotrebi. Muškarci: vrat + struk + visina. Žene trebaju i kukove. Mjere u cm.
+ * Vraća null ako nedostaju potrebne mjere ili su fizički nemoguće (npr. struk <= vrat).
+ */
+export function calculateBodyFatPercent(input: {
+  sex: Sex;
+  height_cm: number;
+  neck_cm: number | null | undefined;
+  waist_cm: number | null | undefined;
+  hips_cm: number | null | undefined;
+}): number | null {
+  const { sex, height_cm, neck_cm, waist_cm } = input;
+  if (!neck_cm || !waist_cm || !height_cm) return null;
+
+  if (sex === 'muski') {
+    if (waist_cm <= neck_cm) return null;
+    const bf =
+      495 / (1.0324 - 0.19077 * Math.log10(waist_cm - neck_cm) + 0.15456 * Math.log10(height_cm)) - 450;
+    return bf > 0 && bf < 70 ? Math.round(bf * 10) / 10 : null;
+  }
+
+  const hips_cm = input.hips_cm;
+  if (!hips_cm || waist_cm + hips_cm <= neck_cm) return null;
+  const bf =
+    495 /
+      (1.29579 - 0.35004 * Math.log10(waist_cm + hips_cm - neck_cm) + 0.221 * Math.log10(height_cm)) -
+    450;
+  return bf > 0 && bf < 70 ? Math.round(bf * 10) / 10 : null;
+}
+
+/**
  * Nikad ne ići ispod ove razine (kao % BMR-a) kod deficita — jedenje blizu ili ispod bazalne
  * potrošnje dulje vrijeme nosi rizik gubitka mišićne mase, usporavanja metabolizma i
  * nutritivnih manjkova. Sigurnosni minimum, neovisan o tome koliko je tjedna stopa "dopuštena".
@@ -117,7 +166,10 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
   const tdee =
     bmr * NEAT_MULTIPLIER[activityLevel] + exerciseKcalPerDay(input) + (input.metabolism_adjustment_kcal ?? 0);
 
-  const protein_target_g = input.weight_kg * proteinPerKg(input.goal);
+  const protein_target_g =
+    input.body_fat_percent != null
+      ? input.weight_kg * (1 - input.body_fat_percent / 100) * proteinPerKgLeanMass(input.goal)
+      : input.weight_kg * proteinPerKg(input.goal);
   const minCalories = bmr * MIN_CALORIE_MULTIPLIER_OF_BMR;
 
   if (input.target_weight_kg && input.target_date) {

@@ -12,17 +12,29 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getCardioLogsForRange, getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
-import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
+import { getCardioLogsForRange, getLatestCheckIn, getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
+import { calculateBodyFatPercent, calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import { addDays, formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
 import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { ProfileForm } from '@/components/ProfileForm';
-import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type Profile } from '@/lib/types';
+import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type CheckIn, type Profile } from '@/lib/types';
 
 const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
+
+/** % tjelesne masti iz zadnjeg check-ina (ako su unesene potrebne mjere), za precizniji protein. */
+function latestBodyFatPercent(profile: Profile, latestCheckIn: CheckIn | null): number | null {
+  if (!latestCheckIn) return null;
+  return calculateBodyFatPercent({
+    sex: profile.sex,
+    height_cm: profile.height_cm,
+    neck_cm: latestCheckIn.neck_cm,
+    waist_cm: latestCheckIn.waist_cm,
+    hips_cm: latestCheckIn.hips_cm,
+  });
+}
 
 export default function ProfilScreen() {
   const db = useSQLiteContext();
@@ -41,6 +53,7 @@ export default function ProfilScreen() {
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
   const [metabolismAdjustment, setMetabolismAdjustment] = useState(0);
+  const [latestCheckIn, setLatestCheckIn] = useState<CheckIn | null>(null);
 
   const load = useCallback(async () => {
     setProfile(await getProfile(db));
@@ -56,6 +69,7 @@ export default function ProfilScreen() {
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
     const adjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
     setMetabolismAdjustment(adjustmentRaw ? Number(adjustmentRaw) : 0);
+    setLatestCheckIn(await getLatestCheckIn(db));
   }, [db]);
 
   useFocusEffect(
@@ -93,6 +107,7 @@ export default function ProfilScreen() {
         weekly_strength_minutes: strengthMinutes,
         weekly_cardio_sessions: cardioLogs.map((c) => ({ type: c.type, duration_minutes: c.duration_minutes })),
         metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
+        body_fat_percent: latestBodyFatPercent(profile, latestCheckIn),
       });
       const updated = { ...profile, calorie_target: calc.calorie_target, protein_target_g: calc.protein_target_g };
       await saveProfile(db, updated);
@@ -201,6 +216,7 @@ export default function ProfilScreen() {
                 weekly_strength_minutes: trainingMinutes.reduce((sum, m) => sum + m, 0),
                 target_weight_kg: profile.target_weight_kg,
                 target_date: profile.target_date,
+                body_fat_percent: latestBodyFatPercent(profile, latestCheckIn),
               });
               return (
                 <>

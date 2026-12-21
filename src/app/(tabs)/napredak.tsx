@@ -27,13 +27,30 @@ import {
   type WeeklyStats,
 } from '@/db/queries';
 import { todayStr, formatDateHr, addDays, daysBetween } from '@/lib/date';
-import { calculateTargets, calibrateMetabolism, cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
+import {
+  calculateBodyFatPercent,
+  calculateTargets,
+  calibrateMetabolism,
+  cardioGoalMinutes,
+  waterGoalMl,
+} from '@/lib/calc';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
-import type { CheckIn, Profile } from '@/lib/types';
+import {
+  MEASUREMENT_FIELDS,
+  MEASUREMENT_LABEL,
+  type CheckIn,
+  type MeasurementField,
+  type Profile,
+} from '@/lib/types';
 
 type PhotoSlot = 'front' | 'side' | 'back';
 const SLOT_LABEL: Record<PhotoSlot, string> = { front: 'Sprijeda', side: 'Sa strane', back: 'Straga' };
+
+type OptionalMeasurement = Exclude<MeasurementField, 'waist_cm'>;
+const OPTIONAL_MEASUREMENT_FIELDS: OptionalMeasurement[] = MEASUREMENT_FIELDS.filter(
+  (f): f is OptionalMeasurement => f !== 'waist_cm'
+);
 
 export default function Napredak() {
   const db = useSQLiteContext();
@@ -43,6 +60,14 @@ export default function Napredak() {
   const [modalOpen, setModalOpen] = useState(false);
   const [weight, setWeight] = useState('');
   const [waist, setWaist] = useState('');
+  const [measurements, setMeasurements] = useState<Record<OptionalMeasurement, string>>({
+    neck_cm: '',
+    chest_cm: '',
+    hips_cm: '',
+    biceps_cm: '',
+    thigh_cm: '',
+  });
+  const [chartField, setChartField] = useState<MeasurementField>('waist_cm');
   const [photos, setPhotos] = useState<Record<PhotoSlot, string | null>>({
     front: null,
     side: null,
@@ -77,19 +102,33 @@ export default function Napredak() {
       return;
     }
     const previousCheckIn = checkIns[checkIns.length - 1];
+    const waistNum = waist.trim() ? parseFloat(waist) : null;
+    const parsedMeasurements = Object.fromEntries(
+      OPTIONAL_MEASUREMENT_FIELDS.map((f) => [f, measurements[f].trim() ? parseFloat(measurements[f]) : null])
+    ) as Record<OptionalMeasurement, number | null>;
 
     await addCheckIn(db, {
       date: todayStr(),
       weight_kg: weightNum,
-      waist_cm: waist.trim() ? parseFloat(waist) : null,
+      waist_cm: waistNum,
+      ...parsedMeasurements,
       photo_front: photos.front,
       photo_side: photos.side,
       photo_back: photos.back,
     });
 
     // Nova kilaža odmah ulazi u izračun kalorija/proteina, da dnevni cilj prati stvaran napredak
-    // bez ručnog ažuriranja profila.
+    // bez ručnog ažuriranja profila. Ako su unesene mjere za procjenu % masti, proteini se
+    // preciznije računaju po nemasnoj masi (vidi calc.ts).
     if (profile) {
+      const body_fat_percent = calculateBodyFatPercent({
+        sex: profile.sex,
+        height_cm: profile.height_cm,
+        neck_cm: parsedMeasurements.neck_cm,
+        waist_cm: waistNum,
+        hips_cm: parsedMeasurements.hips_cm,
+      });
+
       const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
       const perWeekday: number[] = minutesRaw ? JSON.parse(minutesRaw) : [45, 45, 45, 45, 45, 45, 45];
       const strengthMinutes = perWeekday.reduce((sum, m) => sum + m, 0);
@@ -106,6 +145,7 @@ export default function Napredak() {
         target_date: profile.target_date,
         weekly_strength_minutes: strengthMinutes,
         weekly_cardio_sessions: cardioLogs.map((c) => ({ type: c.type, duration_minutes: c.duration_minutes })),
+        body_fat_percent,
       };
 
       // Pokušaj kalibrirati stvarni metabolizam prema stvarnom napretku (kilaža + prosjek
@@ -144,6 +184,7 @@ export default function Napredak() {
 
     setWeight('');
     setWaist('');
+    setMeasurements({ neck_cm: '', chest_cm: '', hips_cm: '', biceps_cm: '', thigh_cm: '' });
     setPhotos({ front: null, side: null, back: null });
     setModalOpen(false);
     load();
@@ -152,6 +193,20 @@ export default function Napredak() {
   const chartPoints = checkIns.map((c) => ({ label: formatDateHr(c.date).slice(0, 5), value: c.weight_kg }));
   const latest = checkIns[checkIns.length - 1];
   const previous = checkIns[checkIns.length - 2];
+
+  const measurementChartPoints = checkIns
+    .filter((c) => c[chartField] != null)
+    .map((c) => ({ label: formatDateHr(c.date).slice(0, 5), value: c[chartField]! }));
+
+  const latestBodyFat = profile && latest
+    ? calculateBodyFatPercent({
+        sex: profile.sex,
+        height_cm: profile.height_cm,
+        neck_cm: latest.neck_cm,
+        waist_cm: latest.waist_cm,
+        hips_cm: latest.hips_cm,
+      })
+    : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -199,6 +254,27 @@ export default function Napredak() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Trend kilaže</Text>
           <LineChart points={chartPoints} />
+          {latestBodyFat != null && (
+            <Text style={styles.helperText}>Procijenjeni % tjelesne masti (zadnji check-in): {latestBodyFat}%</Text>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Trend mjera</Text>
+          <View style={styles.chipRow}>
+            {MEASUREMENT_FIELDS.map((f) => (
+              <TouchableOpacity
+                key={f}
+                style={[styles.chip, chartField === f && styles.chipActive]}
+                onPress={() => setChartField(f)}
+              >
+                <Text style={[styles.chipText, chartField === f && styles.chipTextActive]}>
+                  {MEASUREMENT_LABEL[f]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <LineChart points={measurementChartPoints} color="#E07A3F" />
         </View>
 
         {latest && previous && (
@@ -228,14 +304,20 @@ export default function Napredak() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Povijest</Text>
           {checkIns.length === 0 && <Text style={styles.empty}>Još nema unesenih check-inova.</Text>}
-          {[...checkIns].reverse().map((c) => (
-            <View key={c.id} style={styles.historyRow}>
-              <Text style={styles.historyDate}>{formatDateHr(c.date)}</Text>
-              <Text style={styles.historyMeta}>
-                {c.weight_kg} kg{c.waist_cm ? ` · struk ${c.waist_cm} cm` : ''}
-              </Text>
-            </View>
-          ))}
+          {[...checkIns].reverse().map((c) => {
+            const extraMeasurements = MEASUREMENT_FIELDS.filter((f) => f !== 'waist_cm' && c[f] != null)
+              .map((f) => `${MEASUREMENT_LABEL[f].toLowerCase()} ${c[f]} cm`)
+              .join(' · ');
+            return (
+              <View key={c.id} style={styles.historyRow}>
+                <Text style={styles.historyDate}>{formatDateHr(c.date)}</Text>
+                <Text style={styles.historyMeta}>
+                  {c.weight_kg} kg{c.waist_cm ? ` · struk ${c.waist_cm} cm` : ''}
+                  {extraMeasurements ? ` · ${extraMeasurements}` : ''}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -261,6 +343,23 @@ export default function Napredak() {
               value={waist}
               onChangeText={setWaist}
             />
+
+            <Text style={styles.sectionLabel}>Dodatne mjere (opcionalno)</Text>
+            <Text style={styles.fieldHint}>
+              Vrat + struk (+ kukovi kod žena) omogućuju procjenu % tjelesne masti i precizniji
+              izračun proteina.
+            </Text>
+            {OPTIONAL_MEASUREMENT_FIELDS.map((f) => (
+              <TextInput
+                key={f}
+                importantForAutofill="no"
+                style={styles.input}
+                placeholder={`${MEASUREMENT_LABEL[f]} (cm)`}
+                keyboardType="decimal-pad"
+                value={measurements[f]}
+                onChangeText={(v) => setMeasurements((m) => ({ ...m, [f]: v }))}
+              />
+            ))}
 
             {(['front', 'side', 'back'] as PhotoSlot[]).map((slot) => (
               <TouchableOpacity key={slot} style={styles.photoRow} onPress={() => handlePickPhoto(slot)}>
@@ -319,6 +418,14 @@ const styles = StyleSheet.create({
   },
   historyDate: { color: '#1C2B23', fontWeight: '600' },
   historyMeta: { color: '#4F6A5C' },
+  helperText: { fontSize: 12, color: '#7A8B82' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#F4F1EC' },
+  chipActive: { backgroundColor: '#FBE4D2' },
+  chipText: { color: '#7A8B82', fontSize: 12, fontWeight: '600' },
+  chipTextActive: { color: '#E07A3F' },
+  sectionLabel: { fontSize: 13, fontWeight: '700', color: '#1C2B23', marginTop: 6 },
+  fieldHint: { fontSize: 11, color: '#7A8B82', marginBottom: 2 },
   modalContent: { padding: 20, gap: 12 },
   modalTitle: { fontSize: 22, fontWeight: '800', color: '#1C2B23', marginBottom: 6 },
   input: {
