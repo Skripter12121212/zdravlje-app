@@ -66,26 +66,6 @@ function filterByEquipment(exercises: Exercise[], equipment?: string[] | null): 
   return exercises.filter((e) => e.equipment === 'tjelesna_tezina' || equipment.includes(e.equipment));
 }
 
-/** ISO broj tjedna u godini — koristi se kao "sjeme" za rotaciju vježbi kroz tjedne. */
-function isoWeekNumber(dateStr: string): number {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  const dayNum = (date.getUTCDay() + 6) % 7;
-  date.setUTCDate(date.getUTCDate() - dayNum + 3);
-  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
-  const firstThursdayDayNum = (firstThursday.getUTCDay() + 6) % 7;
-  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstThursdayDayNum + 3);
-  const diff = date.getTime() - firstThursday.getTime();
-  return 1 + Math.round(diff / (7 * 24 * 3600 * 1000));
-}
-
-/** Zarotira popis tako da se svaki tjedan krene od druge vježbe — bez toga bi se uvijek koristile samo prve N po redu, a ostale varijante u bazi nikad ne bi došle na red. */
-function rotate<T>(items: T[], offset: number): T[] {
-  if (items.length <= 1) return items;
-  const i = offset % items.length;
-  return [...items.slice(i), ...items.slice(0, i)];
-}
-
 export function getExercisesForDayType(
   dayType: DayType,
   exercises: Exercise[],
@@ -93,14 +73,12 @@ export function getExercisesForDayType(
     focusGroups?: string[] | null;
     minutesAvailable?: number | null;
     equipment?: string[] | null;
-    date?: string;
   }
 ): Exercise[] {
   if (dayType === 'odmor') return [];
   if (options?.minutesAvailable === 0) return [];
   const groups = MUSCLE_GROUPS_BY_TYPE[dayType];
   const available = filterByEquipment(exercises, options?.equipment);
-  const week = options?.date ? isoWeekNumber(options.date) : 0;
 
   let perGroupLimit = dayType === 'cijelo_tijelo' ? 1 : 2;
   if (options?.minutesAvailable != null) {
@@ -111,10 +89,7 @@ export function getExercisesForDayType(
 
   const result: Exercise[] = [];
   for (const group of groups) {
-    const matches = rotate(
-      available.filter((e) => e.muscle_group === group),
-      week
-    );
+    const matches = available.filter((e) => e.muscle_group === group);
     const limit = options?.focusGroups?.includes(group) ? perGroupLimit + 1 : perGroupLimit;
     result.push(...matches.slice(0, limit));
   }
