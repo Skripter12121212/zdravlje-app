@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
@@ -10,7 +10,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
@@ -18,7 +17,6 @@ import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/c
 import { formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
 import { recognizeHomeEquipment } from '@/lib/ai';
-import { useKeyboardAwareScroll } from '@/lib/scrollToInput';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { ProfileForm } from '@/components/ProfileForm';
 import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type Profile } from '@/lib/types';
@@ -28,11 +26,6 @@ const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
 
 export default function ProfilScreen() {
   const db = useSQLiteContext();
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const editScrollRef = useRef<ScrollViewInstance>(null);
-  const { onFocus: onFieldFocus, onScroll, onLayout } = useKeyboardAwareScroll(scrollRef);
-  const { onFocus: onEditFieldFocus, onScroll: onEditScroll, onLayout: onEditLayout } =
-    useKeyboardAwareScroll(editScrollRef);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
   const [apiKey, setApiKey] = useState('');
@@ -159,13 +152,7 @@ export default function ProfilScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <KeyboardAvoidingView style={styles.flex} behavior="height">
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        onLayout={onLayout}
-      >
+      <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
           <Row label="Dob" value={`${profile.age} god.`} />
           <Row label="Visina" value={`${profile.height_cm} cm`} />
@@ -223,7 +210,6 @@ export default function ProfilScreen() {
             style={styles.input}
             value={apiKey}
             onChangeText={setApiKey}
-            onFocus={onFieldFocus}
             placeholder="Zalijepi svoj Gemini API ključ"
             placeholderTextColor="#A6B5AC"
             secureTextEntry
@@ -240,7 +226,6 @@ export default function ProfilScreen() {
             style={[styles.input, styles.multiline]}
             value={dislikes}
             onChangeText={setDislikes}
-            onFocus={onFieldFocus}
             placeholder="Npr. laktoza, kikiriki, gljive..."
             placeholderTextColor="#A6B5AC"
             multiline
@@ -314,7 +299,6 @@ export default function ProfilScreen() {
                 style={[styles.input, styles.multiline]}
                 value={equipmentDescription}
                 onChangeText={setEquipmentDescription}
-                onFocus={onFieldFocus}
                 placeholder='npr. "imam podesive bučice do 20kg, traku za otpor i klupu"'
                 multiline
               />
@@ -390,18 +374,11 @@ export default function ProfilScreen() {
       <Modal visible={editing} animationType="slide" onRequestClose={() => setEditing(false)}>
         <SafeAreaView style={styles.safe}>
           <KeyboardAvoidingView style={styles.flex} behavior="height">
-          <ScrollView
-            ref={editScrollRef}
-            contentContainerStyle={styles.container}
-            onScroll={onEditScroll}
-            scrollEventThrottle={16}
-            onLayout={onEditLayout}
-          >
+          <ScrollView contentContainerStyle={styles.container}>
             <Text style={styles.modalTitle}>Uredi profil</Text>
             <ProfileForm
               initial={profile}
               submitLabel="Spremi promjene"
-              onFieldFocus={onEditFieldFocus}
               onSubmit={async (values) => {
                 await saveProfile(db, values);
                 setEditing(false);

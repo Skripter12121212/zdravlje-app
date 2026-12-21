@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
@@ -12,14 +12,12 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addCheckIn, getCheckIns, getProfile, getWeeklyStats, type WeeklyStats } from '@/db/queries';
 import { todayStr, formatDateHr, addDays } from '@/lib/date';
 import { waterGoalMl } from '@/lib/calc';
 import { pickAndStorePhoto } from '@/lib/photos';
-import { useKeyboardAwareScroll } from '@/lib/scrollToInput';
 import { LineChart } from '@/components/LineChart';
 import type { CheckIn, Profile } from '@/lib/types';
 
@@ -28,8 +26,6 @@ const SLOT_LABEL: Record<PhotoSlot, string> = { front: 'Sprijeda', side: 'Sa str
 
 export default function Napredak() {
   const db = useSQLiteContext();
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const { onFocus: onFieldFocus, onScroll, onLayout } = useKeyboardAwareScroll(scrollRef);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [weekly, setWeekly] = useState<WeeklyStats | null>(null);
@@ -171,13 +167,7 @@ export default function Napredak() {
       <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
         <SafeAreaView style={styles.safe}>
           <KeyboardAvoidingView style={styles.flex} behavior="height">
-          <ScrollView
-            ref={scrollRef}
-            contentContainerStyle={styles.modalContent}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            onLayout={onLayout}
-          >
+          <ScrollView contentContainerStyle={styles.modalContent}>
             <Text style={styles.modalTitle}>Novi check-in</Text>
 
             <TextInput
@@ -187,7 +177,6 @@ export default function Napredak() {
               keyboardType="decimal-pad"
               value={weight}
               onChangeText={setWeight}
-              onFocus={onFieldFocus}
             />
             <TextInput
               importantForAutofill="no"
@@ -196,7 +185,6 @@ export default function Napredak() {
               keyboardType="decimal-pad"
               value={waist}
               onChangeText={setWaist}
-              onFocus={onFieldFocus}
             />
 
             {(['front', 'side', 'back'] as PhotoSlot[]).map((slot) => (
