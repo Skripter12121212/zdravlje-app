@@ -239,7 +239,9 @@ export default function Home() {
 
   if (!profile) return null;
 
-  const waterGoal = waterGoalMl(profile.weight_kg, creatineEnabled);
+  const exerciseMinutesToday =
+    (trainingMinutes ?? 0) + cardioEntries.reduce((sum, c) => sum + c.duration_minutes, 0);
+  const waterGoal = waterGoalMl(profile.weight_kg, creatineEnabled, exerciseMinutesToday);
   const isToday = date === todayStr();
 
   const extras = meals.filter((m) => m.type === 'uzina');

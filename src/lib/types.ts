@@ -2,6 +2,19 @@ export type Sex = 'muski' | 'zenski';
 export type Goal = 'mrsavljenje' | 'misicna_masa' | 'oboje';
 export type Location = 'teretana' | 'kuca';
 
+/**
+ * Svakodnevna aktivnost NEZAVISNO od treninga (posao, kretanje tijekom dana) — koristi se za
+ * procjenu potrošnje izvan vježbanja, koje se računa posebno (vidi lib/calc.ts).
+ */
+export const DAILY_ACTIVITY_LEVELS = ['sjedeci', 'umjereno', 'aktivan'] as const;
+export type DailyActivityLevel = (typeof DAILY_ACTIVITY_LEVELS)[number];
+
+export const DAILY_ACTIVITY_LABEL: Record<DailyActivityLevel, string> = {
+  sjedeci: 'Sjedeći posao',
+  umjereno: 'Umjereno aktivan',
+  aktivan: 'Fizički aktivan',
+};
+
 export interface Profile {
   id: 1;
   age: number;
@@ -11,6 +24,7 @@ export interface Profile {
   goal: Goal;
   location: Location;
   days_per_week: number;
+  daily_activity_level: DailyActivityLevel;
   target_weight_kg: number | null;
   target_date: string | null;
   calorie_target: number;

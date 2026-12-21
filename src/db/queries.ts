@@ -27,7 +27,7 @@ export async function saveProfile(
   const existing = await getProfile(db);
   if (existing) {
     await db.runAsync(
-      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, target_weight_kg=?, target_date=?, calorie_target=?, protein_target_g=?, updated_at=? WHERE id=1`,
+      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, daily_activity_level=?, target_weight_kg=?, target_date=?, calorie_target=?, protein_target_g=?, updated_at=? WHERE id=1`,
       [
         data.age,
         data.height_cm,
@@ -36,6 +36,7 @@ export async function saveProfile(
         data.goal,
         data.location,
         data.days_per_week,
+        data.daily_activity_level,
         data.target_weight_kg,
         data.target_date,
         data.calorie_target,
@@ -45,8 +46,8 @@ export async function saveProfile(
     );
   } else {
     await db.runAsync(
-      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, target_weight_kg, target_date, calorie_target, protein_target_g, created_at, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, daily_activity_level, target_weight_kg, target_date, calorie_target, protein_target_g, created_at, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.age,
         data.height_cm,
@@ -55,6 +56,7 @@ export async function saveProfile(
         data.goal,
         data.location,
         data.days_per_week,
+        data.daily_activity_level,
         data.target_weight_kg,
         data.target_date,
         data.calorie_target,
@@ -120,6 +122,24 @@ export async function getDailyTotals(
     [date]
   );
   return { calories: row?.calories ?? 0, protein_g: row?.protein_g ?? 0 };
+}
+
+/**
+ * Prosječne dnevne kalorije (preko dana s unesenim obrocima) i broj takvih dana u rasponu —
+ * koristi se za kalibraciju metabolizma prema stvarnom unosu, ne samo formuli.
+ */
+export async function getMealStatsForRange(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<{ avgCalories: number; loggedDays: number }> {
+  const row = await db.getFirstAsync<{ avgCal: number | null; days: number }>(
+    `SELECT AVG(cal) as avgCal, COUNT(*) as days FROM (
+       SELECT date, SUM(calories) as cal FROM meals WHERE date BETWEEN ? AND ? GROUP BY date
+     )`,
+    [fromDate, toDate]
+  );
+  return { avgCalories: row?.avgCal ?? 0, loggedDays: row?.days ?? 0 };
 }
 
 // ---- Vježbe ----
@@ -242,6 +262,18 @@ export async function addCardioLog(
 
 export async function getCardioForDate(db: SQLiteDatabase, date: string): Promise<CardioLog[]> {
   return db.getAllAsync<CardioLog>('SELECT * FROM cardio_logs WHERE date = ? ORDER BY id', [date]);
+}
+
+/** Odrađeni cardio unosi u rasponu datuma, pojedinačno (za precizan MET izračun po tipu). */
+export async function getCardioLogsForRange(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<CardioLog[]> {
+  return db.getAllAsync<CardioLog>('SELECT * FROM cardio_logs WHERE date BETWEEN ? AND ? ORDER BY date', [
+    fromDate,
+    toDate,
+  ]);
 }
 
 export async function deleteCardioLog(db: SQLiteDatabase, id: number): Promise<void> {

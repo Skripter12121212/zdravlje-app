@@ -98,6 +98,7 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       goal TEXT NOT NULL,
       location TEXT NOT NULL,
       days_per_week INTEGER NOT NULL,
+      daily_activity_level TEXT NOT NULL DEFAULT 'sjedeci',
       calorie_target INTEGER NOT NULL,
       protein_target_g INTEGER NOT NULL,
       created_at TEXT NOT NULL,
@@ -251,6 +252,9 @@ async function migrateProfileTable(db: SQLiteDatabase): Promise<void> {
   }
   if (!names.has('target_date')) {
     await db.execAsync('ALTER TABLE profile ADD COLUMN target_date TEXT');
+  }
+  if (!names.has('daily_activity_level')) {
+    await db.execAsync("ALTER TABLE profile ADD COLUMN daily_activity_level TEXT NOT NULL DEFAULT 'sjedeci'");
   }
 }
 

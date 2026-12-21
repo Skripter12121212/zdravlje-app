@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getCardioMinutesForRange, getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
+import { getCardioLogsForRange, getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import { addDays, formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
@@ -40,6 +40,7 @@ export default function ProfilScreen() {
   const [trainingSaved, setTrainingSaved] = useState(false);
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
+  const [metabolismAdjustment, setMetabolismAdjustment] = useState(0);
 
   const load = useCallback(async () => {
     setProfile(await getProfile(db));
@@ -53,6 +54,8 @@ export default function ProfilScreen() {
     setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
+    const adjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+    setMetabolismAdjustment(adjustmentRaw ? Number(adjustmentRaw) : 0);
   }, [db]);
 
   useFocusEffect(
@@ -75,8 +78,8 @@ export default function ProfilScreen() {
 
     if (profile) {
       const strengthMinutes = trainingMinutes.reduce((sum, m) => sum + m, 0);
-      const cardioMinutes = await getCardioMinutesForRange(db, addDays(todayStr(), -6), todayStr());
-      const weeklyTrainingMinutes = strengthMinutes + cardioMinutes;
+      const cardioLogs = await getCardioLogsForRange(db, addDays(todayStr(), -6), todayStr());
+      const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
       const calc = calculateTargets({
         age: profile.age,
         height_cm: profile.height_cm,
@@ -84,9 +87,12 @@ export default function ProfilScreen() {
         sex: profile.sex,
         goal: profile.goal,
         days_per_week: profile.days_per_week,
+        daily_activity_level: profile.daily_activity_level,
         target_weight_kg: profile.target_weight_kg,
         target_date: profile.target_date,
-        weekly_training_minutes: weeklyTrainingMinutes,
+        weekly_strength_minutes: strengthMinutes,
+        weekly_cardio_sessions: cardioLogs.map((c) => ({ type: c.type, duration_minutes: c.duration_minutes })),
+        metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
       });
       const updated = { ...profile, calorie_target: calc.calorie_target, protein_target_g: calc.protein_target_g };
       await saveProfile(db, updated);
@@ -169,6 +175,13 @@ export default function ProfilScreen() {
           <Text style={styles.cardTitle}>Dnevni ciljevi</Text>
           <Row label="Kalorije" value={`${profile.calorie_target} kcal`} />
           <Row label="Proteini" value={`${profile.protein_target_g} g`} />
+          {metabolismAdjustment !== 0 && (
+            <Text style={styles.helperText}>
+              Uključena je korekcija od {metabolismAdjustment > 0 ? '+' : ''}
+              {metabolismAdjustment} kcal/dan na temelju tvog stvarnog praćenja (kilaža + obroci) —
+              formula je prilagođena tvom pravom metabolizmu.
+            </Text>
+          )}
         </View>
 
         {profile.target_weight_kg && profile.target_date && (
@@ -184,6 +197,8 @@ export default function ProfilScreen() {
                 sex: profile.sex,
                 goal: profile.goal,
                 days_per_week: profile.days_per_week,
+                daily_activity_level: profile.daily_activity_level,
+                weekly_strength_minutes: trainingMinutes.reduce((sum, m) => sum + m, 0),
                 target_weight_kg: profile.target_weight_kg,
                 target_date: profile.target_date,
               });

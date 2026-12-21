@@ -25,6 +25,15 @@ export function addDays(dateStr: string, delta: number): string {
   return toDateStr(date);
 }
 
+/** Broj cijelih dana između dva datuma (fromStr prije toStr). */
+export function daysBetween(fromStr: string, toStr: string): number {
+  const [fy, fm, fd] = fromStr.split('-').map(Number);
+  const [ty, tm, td] = toStr.split('-').map(Number);
+  const from = new Date(fy, fm - 1, fd);
+  const to = new Date(ty, tm - 1, td);
+  return Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000));
+}
+
 export function dayLabelHr(dateStr: string): string {
   if (dateStr === todayStr()) return 'Danas';
   if (dateStr === addDays(todayStr(), -1)) return 'Jučer';

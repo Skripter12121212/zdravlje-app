@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
-import type { Goal, Location, Profile, Sex } from '@/lib/types';
+import { DAILY_ACTIVITY_LABEL, DAILY_ACTIVITY_LEVELS, type DailyActivityLevel, type Goal, type Location, type Profile, type Sex } from '@/lib/types';
 
 type FormValues = Omit<Profile, 'id' | 'created_at' | 'updated_at'>;
 
@@ -14,6 +14,7 @@ interface Props {
 const SEX_OPTIONS: Sex[] = ['muski', 'zenski'];
 const GOAL_OPTIONS: Goal[] = ['mrsavljenje', 'misicna_masa', 'oboje'];
 const LOCATION_OPTIONS: Location[] = ['teretana', 'kuca'];
+const DAILY_ACTIVITY_OPTIONS: DailyActivityLevel[] = [...DAILY_ACTIVITY_LEVELS];
 
 export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
   const [age, setAge] = useState(initial?.age ? String(initial.age) : '');
@@ -22,6 +23,9 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
   const [sex, setSex] = useState<Sex>(initial?.sex ?? 'muski');
   const [goal, setGoal] = useState<Goal>(initial?.goal ?? 'mrsavljenje');
   const [location, setLocation] = useState<Location>(initial?.location ?? 'teretana');
+  const [dailyActivityLevel, setDailyActivityLevel] = useState<DailyActivityLevel>(
+    initial?.daily_activity_level ?? 'sjedeci'
+  );
   const [daysPerWeek, setDaysPerWeek] = useState(initial?.days_per_week ?? 3);
   const [targetWeight, setTargetWeight] = useState(
     initial?.target_weight_kg ? String(initial.target_weight_kg) : ''
@@ -54,10 +58,24 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
       sex,
       goal,
       days_per_week: daysPerWeek,
+      daily_activity_level: dailyActivityLevel,
       target_weight_kg: hasTarget && targetValid ? parsedTargetWeight : null,
       target_date: hasTarget && targetValid ? targetDate : null,
     });
-  }, [valid, parsedAge, parsedHeight, parsedWeight, sex, goal, daysPerWeek, hasTarget, targetValid, parsedTargetWeight, targetDate]);
+  }, [
+    valid,
+    parsedAge,
+    parsedHeight,
+    parsedWeight,
+    sex,
+    goal,
+    daysPerWeek,
+    dailyActivityLevel,
+    hasTarget,
+    targetValid,
+    parsedTargetWeight,
+    targetDate,
+  ]);
 
   function handleSubmit() {
     if (!valid || !preview || !targetValid) return;
@@ -69,6 +87,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
       goal,
       location,
       days_per_week: daysPerWeek,
+      daily_activity_level: dailyActivityLevel,
       target_weight_kg: hasTarget ? parsedTargetWeight : null,
       target_date: hasTarget ? targetDate : null,
       calorie_target: preview.calorie_target,
@@ -121,6 +140,16 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
 
       <Field label="Gdje trenira">
         <Segmented options={LOCATION_OPTIONS} value={location} onChange={setLocation} labels={LOCATION_LABEL} />
+      </Field>
+
+      <Field label="Svakodnevna aktivnost (izvan treninga, npr. posao)">
+        <Segmented
+          options={DAILY_ACTIVITY_OPTIONS}
+          value={dailyActivityLevel}
+          onChange={setDailyActivityLevel}
+          labels={DAILY_ACTIVITY_LABEL}
+        />
+        <Text style={styles.fieldHint}>Trening se računa posebno — ovo je samo za ostatak dana.</Text>
       </Field>
 
       <Field label={`Dana treninga tjedno: ${daysPerWeek}`}>
@@ -244,6 +273,7 @@ const styles = StyleSheet.create({
   container: { gap: 4 },
   field: { marginBottom: 18 },
   label: { fontSize: 14, fontWeight: '600', color: '#1C2B23', marginBottom: 8 },
+  fieldHint: { fontSize: 11, color: '#7A8B82', marginTop: 6 },
   input: {
     borderWidth: 1,
     borderColor: '#D7E0DB',

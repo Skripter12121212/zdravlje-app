@@ -16,16 +16,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addCheckIn,
-  getCardioMinutesForRange,
+  getCardioLogsForRange,
   getCheckIns,
+  getMealStatsForRange,
   getProfile,
   getSetting,
   getWeeklyStats,
   saveProfile,
+  setSetting,
   type WeeklyStats,
 } from '@/db/queries';
-import { todayStr, formatDateHr, addDays } from '@/lib/date';
-import { calculateTargets, cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
+import { todayStr, formatDateHr, addDays, daysBetween } from '@/lib/date';
+import { calculateTargets, calibrateMetabolism, cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
 import type { CheckIn, Profile } from '@/lib/types';
@@ -74,6 +76,8 @@ export default function Napredak() {
       Alert.alert('Unesi kilažu');
       return;
     }
+    const previousCheckIn = checkIns[checkIns.length - 1];
+
     await addCheckIn(db, {
       date: todayStr(),
       weight_kg: weightNum,
@@ -89,19 +93,47 @@ export default function Napredak() {
       const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
       const perWeekday: number[] = minutesRaw ? JSON.parse(minutesRaw) : [45, 45, 45, 45, 45, 45, 45];
       const strengthMinutes = perWeekday.reduce((sum, m) => sum + m, 0);
-      const cardioMinutes = await getCardioMinutesForRange(db, addDays(todayStr(), -6), todayStr());
-
-      const calc = calculateTargets({
+      const cardioLogs = await getCardioLogsForRange(db, addDays(todayStr(), -6), todayStr());
+      const baseInput = {
         age: profile.age,
         height_cm: profile.height_cm,
         weight_kg: weightNum,
         sex: profile.sex,
         goal: profile.goal,
         days_per_week: profile.days_per_week,
+        daily_activity_level: profile.daily_activity_level,
         target_weight_kg: profile.target_weight_kg,
         target_date: profile.target_date,
-        weekly_training_minutes: strengthMinutes + cardioMinutes,
-      });
+        weekly_strength_minutes: strengthMinutes,
+        weekly_cardio_sessions: cardioLogs.map((c) => ({ type: c.type, duration_minutes: c.duration_minutes })),
+      };
+
+      // Pokušaj kalibrirati stvarni metabolizam prema stvarnom napretku (kilaža + prosjek
+      // unesenih kalorija) od zadnjeg check-ina — tako cilj prati individualnu osobu, ne samo
+      // generičku formulu, ako se vidi da se razlikuju.
+      const previousAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+      const previousAdjustment = previousAdjustmentRaw ? Number(previousAdjustmentRaw) : 0;
+      let adjustment = previousAdjustment;
+
+      if (previousCheckIn) {
+        const gapDays = daysBetween(previousCheckIn.date, todayStr());
+        const mealStats = await getMealStatsForRange(db, previousCheckIn.date, todayStr());
+        const formulaCalc = calculateTargets({ ...baseInput, metabolism_adjustment_kcal: 0 });
+        const newAdjustment = calibrateMetabolism({
+          daysBetween: gapDays,
+          loggedMealDays: mealStats.loggedDays,
+          weightChangeKg: weightNum - previousCheckIn.weight_kg,
+          avgDailyCalories: mealStats.avgCalories,
+          formulaTdee: formulaCalc.tdee,
+          previousAdjustmentKcal: previousAdjustment,
+        });
+        if (newAdjustment !== null) {
+          adjustment = newAdjustment;
+          await setSetting(db, 'metabolism_adjustment_kcal', String(adjustment));
+        }
+      }
+
+      const calc = calculateTargets({ ...baseInput, metabolism_adjustment_kcal: adjustment });
       await saveProfile(db, {
         ...profile,
         weight_kg: weightNum,

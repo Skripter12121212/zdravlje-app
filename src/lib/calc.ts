@@ -1,4 +1,4 @@
-import type { Goal, Location, Sex } from './types';
+import type { CardioType, DailyActivityLevel, Goal, Location, Sex } from './types';
 
 export interface CalorieInput {
   age: number;
@@ -9,8 +9,17 @@ export interface CalorieInput {
   days_per_week: number;
   target_weight_kg?: number | null;
   target_date?: string | null;
-  /** Stvarna tjedna količina treninga u minutama (zbroj po danima); ako nije poznata, procjenjuje se iz days_per_week. */
-  weekly_training_minutes?: number;
+  /** Svakodnevna aktivnost NEZAVISNO od treninga (posao, kretanje tijekom dana). */
+  daily_activity_level?: DailyActivityLevel;
+  /** Planirane minute treninga snage tjedno; ako nisu poznate, procjenjuje se iz days_per_week. */
+  weekly_strength_minutes?: number;
+  /** Odrađeni cardio unosi u promatranom razdoblju (za preciznu procjenu potrošnje po MET-u). */
+  weekly_cardio_sessions?: { type: CardioType; duration_minutes: number }[];
+  /**
+   * Ručna korekcija TDEE-a (kcal/dan, +/-) iz stvarnog praćenja napretka (vidi calibrateMetabolism)
+   * — ispravlja formulu prema stvarnom, individualnom metabolizmu kad se vidi da se ne poklapa.
+   */
+  metabolism_adjustment_kcal?: number;
 }
 
 export interface CalorieResult {
@@ -29,44 +38,90 @@ export interface CalorieResult {
 /** Približna energetska gustoća promjene tjelesne mase. */
 const KCAL_PER_KG = 7700;
 
-/** Sigurna gornja granica tjedne promjene kilaže, kao % trenutne tjelesne mase. */
+/** Sigurna gornja granica tjedne promjene kilaže, kao % trenutne tjelesne mase (ACSM/zdravstvene smjernice). */
 function safeWeeklyPct(losing: boolean): number {
   return losing ? 1.0 : 0.5;
 }
 
-/** Mifflin-St Jeor */
+/**
+ * Mifflin-St Jeor — najtočnija opće dostupna formula za BMR bez mjerenja tjelesnog sastava
+ * (unutar 10% stvarne potrošnje kod ~82% ljudi prema validacijskim studijama).
+ */
 export function calculateBmr({ age, height_cm, weight_kg, sex }: CalorieInput): number {
   const base = 10 * weight_kg + 6.25 * height_cm - 5 * age;
   return sex === 'muski' ? base + 5 : base - 161;
 }
 
 /**
- * Faktor aktivnosti prema stvarnoj tjednoj količini treninga (u minutama), a ne samo broju dana -
- * dulji i/ili učestaliji treninzi dižu potrošnju, pa i dozvoljeni unos kalorija.
+ * Multiplikator za SVAKODNEVNU aktivnost IZVAN treninga (NEAT — posao, kretanje, stajanje).
+ * Namjerno je nizak (1.2-1.55) jer trening se računa posebno preko MET-a ispod — zbrajanje
+ * punog "vrlo aktivnog" multiplikatora NA CIJELI BMR (stari pristup) duplo broji trening i
+ * sustavno preuveličava potrošnju, pogotovo kod ljudi koji imaju sjedeći posao, a navečer
+ * odrade sat-dva treninga.
  */
-function activityFactor(weeklyTrainingMinutes: number): number {
-  if (weeklyTrainingMinutes <= 60) return 1.2;
-  if (weeklyTrainingMinutes <= 180) return 1.375;
-  if (weeklyTrainingMinutes <= 270) return 1.55;
-  if (weeklyTrainingMinutes <= 450) return 1.725;
-  return 1.9;
+const NEAT_MULTIPLIER: Record<DailyActivityLevel, number> = {
+  sjedeci: 1.2,
+  umjereno: 1.35,
+  aktivan: 1.55,
+};
+
+/**
+ * MET (metabolički ekvivalent) vrijednosti iz Compendiuma tjelesnih aktivnosti (Ainsworth i sur.) —
+ * 1 MET ≈ 1 kcal/kg/h. Trening snage uzima opću vrijednost za dizanje utega umjereno-visokog
+ * intenziteta; cardio tipovi su razdvojeni jer MET varira dosta (hodanje vs trčanje).
+ */
+const STRENGTH_MET = 6.0;
+const CARDIO_MET: Record<CardioType, number> = {
+  hodanje: 3.5,
+  trcanje: 8.0,
+  bicikl: 7.0,
+  veslanje: 7.0,
+  ostalo: 6.0,
+};
+
+/** Dodatna potrošnja od vježbanja (kcal/dan), izračunata po MET-u iz stvarno planiranih/odrađenih minuta. */
+function exerciseKcalPerDay(input: CalorieInput): number {
+  const strengthMinutes = input.weekly_strength_minutes ?? input.days_per_week * 45;
+  const strengthKcalWeek = STRENGTH_MET * input.weight_kg * (strengthMinutes / 60);
+
+  const cardioKcalWeek = (input.weekly_cardio_sessions ?? []).reduce(
+    (sum, s) => sum + CARDIO_MET[s.type] * input.weight_kg * (s.duration_minutes / 60),
+    0
+  );
+
+  return (strengthKcalWeek + cardioKcalWeek) / 7;
 }
 
+/**
+ * Proteini prema ISSN preporukama (Jäger i sur. 2017): 1.4-2.0 g/kg za izgradnju/održavanje
+ * mišića, a 2.3-3.1 g/kg kod osoba koje treniraju snagu u kalorijskom deficitu (za očuvanje
+ * mišićne mase). Vrijednosti ispod su postavljene unutar/blizu tog raspona bez oslanjanja na
+ * % tjelesne masti koji aplikacija ne prikuplja.
+ */
 function proteinPerKg(goal: Goal): number {
   if (goal === 'mrsavljenje') return 2.2;
   if (goal === 'misicna_masa') return 1.8;
   return 2.0;
 }
 
+/**
+ * Nikad ne ići ispod ove razine (kao % BMR-a) kod deficita — jedenje blizu ili ispod bazalne
+ * potrošnje dulje vrijeme nosi rizik gubitka mišićne mase, usporavanja metabolizma i
+ * nutritivnih manjkova. Sigurnosni minimum, neovisan o tome koliko je tjedna stopa "dopuštena".
+ */
+const MIN_CALORIE_MULTIPLIER_OF_BMR = 1.1;
+
 export function calculateTargets(input: CalorieInput): CalorieResult {
   const bmr = calculateBmr(input);
-  const weeklyTrainingMinutes = input.weekly_training_minutes ?? input.days_per_week * 45;
-  const tdee = bmr * activityFactor(weeklyTrainingMinutes);
+  const activityLevel = input.daily_activity_level ?? 'sjedeci';
+  const tdee =
+    bmr * NEAT_MULTIPLIER[activityLevel] + exerciseKcalPerDay(input) + (input.metabolism_adjustment_kcal ?? 0);
 
   const protein_target_g = input.weight_kg * proteinPerKg(input.goal);
+  const minCalories = bmr * MIN_CALORIE_MULTIPLIER_OF_BMR;
 
   if (input.target_weight_kg && input.target_date) {
-    const deadline = calculateDeadlineCalories(input, tdee);
+    const deadline = calculateDeadlineCalories(input, tdee, minCalories);
     return {
       bmr: Math.round(bmr),
       tdee: Math.round(tdee),
@@ -79,9 +134,9 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
   }
 
   let calorie_target = tdee;
-  if (input.goal === 'mrsavljenje') calorie_target = tdee - 450;
+  if (input.goal === 'mrsavljenje') calorie_target = Math.max(tdee - 450, minCalories);
   else if (input.goal === 'misicna_masa') calorie_target = tdee + 250;
-  else calorie_target = tdee - 100;
+  else calorie_target = Math.max(tdee - 100, minCalories);
 
   return {
     bmr: Math.round(bmr),
@@ -109,9 +164,11 @@ const WEIGHT_REACHED_THRESHOLD_KG = 0.2;
  * 0.5%/tjedan kod dobivanja mase) — ne usporava kad je korisnik ispred rasporeda, jer je cilj
  * najbolji mogući napredak unutar roka ili brže od toga, nikad sporije. Zadani rok se koristi
  * samo kao provjera je li uopće ostvariv tom sigurnom stopom; ako nije, prijedlog je realniji,
- * kasniji datum. Kad je ciljna kilaža dosegnuta, cilj postaje održavanje (TDEE).
+ * kasniji datum. Kad je ciljna kilaža dosegnuta, cilj postaje održavanje (TDEE). Kalorije nikad
+ * ne padaju ispod sigurnosnog minimuma (minCalories), čak ni uz "dopuštenu" tjednu stopu — u tom
+ * slučaju se stvarna primijenjena stopa (i realniji datum) preračunaju iz tog nižeg deficita.
  */
-function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineResult {
+function calculateDeadlineCalories(input: CalorieInput, tdee: number, minCalories: number): DeadlineResult {
   const targetWeight = input.target_weight_kg!;
   const targetDate = new Date(`${input.target_date}T00:00:00`);
   const today = new Date();
@@ -124,10 +181,16 @@ function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineR
 
   const losing = weightDeltaKg < 0;
   const maxSafePct = safeWeeklyPct(losing);
-  const appliedWeeklyKg = (losing ? -1 : 1) * (maxSafePct / 100) * input.weight_kg;
+  let appliedWeeklyKg = (losing ? -1 : 1) * (maxSafePct / 100) * input.weight_kg;
 
-  const dailyKcalDelta = (appliedWeeklyKg * KCAL_PER_KG) / 7;
-  const calorie_target = tdee + dailyKcalDelta;
+  let dailyKcalDelta = (appliedWeeklyKg * KCAL_PER_KG) / 7;
+  let calorie_target = tdee + dailyKcalDelta;
+
+  if (losing && calorie_target < minCalories) {
+    calorie_target = minCalories;
+    dailyKcalDelta = calorie_target - tdee;
+    appliedWeeklyKg = (dailyKcalDelta * 7) / KCAL_PER_KG;
+  }
 
   const weeksNeeded = Math.abs(weightDeltaKg / appliedWeeklyKg);
   const projectedMs = today.getTime() + weeksNeeded * msPerWeek;
@@ -143,6 +206,36 @@ function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineR
 }
 
 /**
+ * Uspoređuje stvarno praćen napredak (promjena kilaže između dva check-ina i prosjek unesenih
+ * kalorija u tom razdoblju) s formulom procijenjenim TDEE-om, i vraća novu korekciju metabolizma
+ * (kcal/dan) koja se dodaje u buduće izračune — tako cilj prati STVARNI, individualni metabolizam
+ * korisnika, a ne samo opću formulu. Zahtijeva barem 10 dana između check-inova i unesene obroke
+ * za barem polovicu tih dana (kraći/rjeđi podaci previše su šumoviti za pouzdan zaključak — isti
+ * princip koriste i priznate adaptivne aplikacije poput MacroFactora). Nova se korekcija stapa
+ * 50/50 sa starom (a ne potpuno zamjenjuje) i ograničava na +/-400 kcal, da pojedinačno loše
+ * izmjeren tjedan ne izazove nagli, pretjeran skok cilja.
+ */
+export function calibrateMetabolism(input: {
+  daysBetween: number;
+  loggedMealDays: number;
+  weightChangeKg: number;
+  avgDailyCalories: number;
+  formulaTdee: number;
+  previousAdjustmentKcal: number;
+}): number | null {
+  const { daysBetween, loggedMealDays, weightChangeKg, avgDailyCalories, formulaTdee, previousAdjustmentKcal } = input;
+  if (daysBetween < 10) return null;
+  if (loggedMealDays < daysBetween * 0.5) return null;
+  if (avgDailyCalories <= 0) return null;
+
+  const observedTdee = avgDailyCalories - (weightChangeKg * KCAL_PER_KG) / daysBetween;
+  const newAdjustment = observedTdee - formulaTdee;
+  const blended = previousAdjustmentKcal + (newAdjustment - previousAdjustmentKcal) * 0.5;
+
+  return Math.round(Math.max(-400, Math.min(400, blended)));
+}
+
+/**
  * Preporučen tjedni cardio cilj u minutama prema cilju. Opće zdravstvene smjernice (WHO/ACSM)
  * traže barem 150 min umjerenog cardia tjedno; kod mršavljenja veća količina (oko 200 min) daje
  * bolje rezultate jer diže tjedni energetski deficit, dok kod čiste izgradnje mišićne mase
@@ -155,9 +248,16 @@ export function cardioGoalMinutes(goal: Goal): number {
   return 150;
 }
 
-export function waterGoalMl(weight_kg: number, creatineEnabled = false): number {
+/**
+ * ~35 ml/kg je uobičajena klinička smjernica za dnevni unos vode (unutar NASEM-ovog općeg
+ * raspona). Dodatak za trening je konzervativna procjena gubitka znojenjem (prosječno oko
+ * 500 ml/h umjerenog napora — donja granica uobičajeno citiranog raspona 0.5-2 L/h u sportskoj
+ * literaturi, namjerno nisko jer varira puno po osobi/klimi).
+ */
+export function waterGoalMl(weight_kg: number, creatineEnabled = false, exerciseMinutesToday = 0): number {
   const base = Math.round((weight_kg * 35) / 50) * 50;
-  return creatineEnabled ? base + 500 : base;
+  const exerciseExtra = Math.round(((exerciseMinutesToday / 60) * 500) / 50) * 50;
+  return base + exerciseExtra + (creatineEnabled ? 500 : 0);
 }
 
 export const LOCATION_LABEL: Record<Location, string> = {
