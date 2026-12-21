@@ -101,6 +101,25 @@ export interface WorkoutSet {
   created_at: string;
 }
 
+export const CARDIO_TYPES = ['hodanje', 'trcanje', 'bicikl', 'veslanje', 'ostalo'] as const;
+export type CardioType = (typeof CARDIO_TYPES)[number];
+
+export const CARDIO_TYPE_LABEL: Record<CardioType, string> = {
+  hodanje: 'Hodanje',
+  trcanje: 'Trčanje',
+  bicikl: 'Bicikl',
+  veslanje: 'Veslački trenažer',
+  ostalo: 'Ostalo',
+};
+
+export interface CardioLog {
+  id: number;
+  date: string;
+  type: CardioType;
+  duration_minutes: number;
+  created_at: string;
+}
+
 export interface CheckIn {
   id: number;
   date: string;

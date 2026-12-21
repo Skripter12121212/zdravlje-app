@@ -138,6 +138,19 @@ function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineR
   };
 }
 
+/**
+ * Preporučen tjedni cardio cilj u minutama prema cilju. Opće zdravstvene smjernice (WHO/ACSM)
+ * traže barem 150 min umjerenog cardia tjedno; kod mršavljenja veća količina (oko 200 min) daje
+ * bolje rezultate jer diže tjedni energetski deficit, dok kod čiste izgradnje mišićne mase
+ * prevelik cardio smeta oporavku i napretku u snazi (interferencijski efekt), pa se drži na
+ * minimumu dovoljnom za zdravlje srca.
+ */
+export function cardioGoalMinutes(goal: Goal): number {
+  if (goal === 'mrsavljenje') return 200;
+  if (goal === 'misicna_masa') return 90;
+  return 150;
+}
+
 export function waterGoalMl(weight_kg: number, creatineEnabled = false): number {
   const base = Math.round((weight_kg * 35) / 50) * 50;
   return creatineEnabled ? base + 500 : base;

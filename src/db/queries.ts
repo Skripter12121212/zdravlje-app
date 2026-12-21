@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { nowIso } from '@/lib/date';
 import type {
+  CardioLog,
+  CardioType,
   CheckIn,
   Exercise,
   Meal,
@@ -226,6 +228,39 @@ export async function getLastUsedDates(
   return result;
 }
 
+// ---- Cardio ----
+
+export async function addCardioLog(
+  db: SQLiteDatabase,
+  log: { date: string; type: CardioType; duration_minutes: number }
+): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO cardio_logs (date, type, duration_minutes, created_at) VALUES (?, ?, ?, ?)',
+    [log.date, log.type, log.duration_minutes, nowIso()]
+  );
+}
+
+export async function getCardioForDate(db: SQLiteDatabase, date: string): Promise<CardioLog[]> {
+  return db.getAllAsync<CardioLog>('SELECT * FROM cardio_logs WHERE date = ? ORDER BY id', [date]);
+}
+
+export async function deleteCardioLog(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM cardio_logs WHERE id = ?', [id]);
+}
+
+/** Zbroj odrađenih minuta cardia u rasponu datuma — koristi se za tjedni cilj i za izračun kalorija. */
+export async function getCardioMinutesForRange(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<number> {
+  const row = await db.getFirstAsync<{ total: number | null }>(
+    'SELECT SUM(duration_minutes) as total FROM cardio_logs WHERE date BETWEEN ? AND ?',
+    [fromDate, toDate]
+  );
+  return row?.total ?? 0;
+}
+
 // ---- Tjedni check-in ----
 
 export async function addCheckIn(
@@ -343,6 +378,7 @@ export interface WeeklyStats {
   meal_days: number;
   water_goal_days: number;
   workout_days: number;
+  cardio_minutes: number;
 }
 
 export async function getWeeklyStats(
@@ -351,7 +387,7 @@ export async function getWeeklyStats(
   toDate: string,
   waterGoalMl: number
 ): Promise<WeeklyStats> {
-  const [mealsAgg, waterDays, workoutDays] = await Promise.all([
+  const [mealsAgg, waterDays, workoutDays, cardioMinutes] = await Promise.all([
     db.getFirstAsync<{ days: number; cal: number | null; prot: number | null }>(
       `SELECT COUNT(DISTINCT date) as days, AVG(cal) as cal, AVG(prot) as prot FROM (
          SELECT date, SUM(calories) as cal, SUM(protein_g) as prot FROM meals
@@ -372,6 +408,7 @@ export async function getWeeklyStats(
        WHERE ws.date BETWEEN ? AND ?`,
       [fromDate, toDate]
     ),
+    getCardioMinutesForRange(db, fromDate, toDate),
   ]);
 
   return {
@@ -380,6 +417,7 @@ export async function getWeeklyStats(
     meal_days: mealsAgg?.days ?? 0,
     water_goal_days: waterDays?.days ?? 0,
     workout_days: workoutDays?.days ?? 0,
+    cardio_minutes: cardioMinutes,
   };
 }
 

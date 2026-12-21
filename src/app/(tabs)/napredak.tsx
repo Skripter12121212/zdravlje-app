@@ -14,9 +14,18 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addCheckIn, getCheckIns, getProfile, getWeeklyStats, type WeeklyStats } from '@/db/queries';
+import {
+  addCheckIn,
+  getCardioMinutesForRange,
+  getCheckIns,
+  getProfile,
+  getSetting,
+  getWeeklyStats,
+  saveProfile,
+  type WeeklyStats,
+} from '@/db/queries';
 import { todayStr, formatDateHr, addDays } from '@/lib/date';
-import { waterGoalMl } from '@/lib/calc';
+import { calculateTargets, cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
 import type { CheckIn, Profile } from '@/lib/types';
@@ -73,6 +82,34 @@ export default function Napredak() {
       photo_side: photos.side,
       photo_back: photos.back,
     });
+
+    // Nova kilaža odmah ulazi u izračun kalorija/proteina, da dnevni cilj prati stvaran napredak
+    // bez ručnog ažuriranja profila.
+    if (profile) {
+      const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
+      const perWeekday: number[] = minutesRaw ? JSON.parse(minutesRaw) : [45, 45, 45, 45, 45, 45, 45];
+      const strengthMinutes = perWeekday.reduce((sum, m) => sum + m, 0);
+      const cardioMinutes = await getCardioMinutesForRange(db, addDays(todayStr(), -6), todayStr());
+
+      const calc = calculateTargets({
+        age: profile.age,
+        height_cm: profile.height_cm,
+        weight_kg: weightNum,
+        sex: profile.sex,
+        goal: profile.goal,
+        days_per_week: profile.days_per_week,
+        target_weight_kg: profile.target_weight_kg,
+        target_date: profile.target_date,
+        weekly_training_minutes: strengthMinutes + cardioMinutes,
+      });
+      await saveProfile(db, {
+        ...profile,
+        weight_kg: weightNum,
+        calorie_target: calc.calorie_target,
+        protein_target_g: calc.protein_target_g,
+      });
+    }
+
     setWeight('');
     setWaist('');
     setPhotos({ front: null, side: null, back: null });
@@ -117,6 +154,12 @@ export default function Napredak() {
             <View style={styles.statsRow}>
               <Text style={styles.statsLabel}>Dani s treningom</Text>
               <Text style={styles.statsValue}>{weekly.workout_days} / 7</Text>
+            </View>
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Cardio</Text>
+              <Text style={styles.statsValue}>
+                {weekly.cardio_minutes} / {cardioGoalMinutes(profile.goal)} min
+              </Text>
             </View>
           </View>
         )}

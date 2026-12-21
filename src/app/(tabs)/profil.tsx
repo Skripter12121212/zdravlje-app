@@ -12,9 +12,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
+import { getCardioMinutesForRange, getProfile, getSetting, saveProfile, setSetting } from '@/db/queries';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
-import { formatDateHr, todayStr } from '@/lib/date';
+import { addDays, formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
 import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
@@ -74,7 +74,9 @@ export default function ProfilScreen() {
     await setSetting(db, 'home_equipment', JSON.stringify(homeEquipment));
 
     if (profile) {
-      const weeklyTrainingMinutes = trainingMinutes.reduce((sum, m) => sum + m, 0);
+      const strengthMinutes = trainingMinutes.reduce((sum, m) => sum + m, 0);
+      const cardioMinutes = await getCardioMinutesForRange(db, addDays(todayStr(), -6), todayStr());
+      const weeklyTrainingMinutes = strengthMinutes + cardioMinutes;
       const calc = calculateTargets({
         age: profile.age,
         height_cm: profile.height_cm,

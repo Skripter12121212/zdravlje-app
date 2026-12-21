@@ -9,14 +9,19 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  addCardioLog,
   addWater,
+  deleteCardioLog,
   deleteMeal,
   getActivityDates,
+  getCardioForDate,
+  getCardioMinutesForRange,
   getCreatineLogForDate,
   getDailyTotals,
   getExercises,
@@ -30,7 +35,7 @@ import {
   unlogCreatine,
 } from '@/db/queries';
 import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
-import { waterGoalMl } from '@/lib/calc';
+import { cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
 import { recommendedCreatineDoseG } from '@/lib/creatine';
 import { addDays, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
 import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
@@ -46,7 +51,18 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
 import type { CreatineRecommendation } from '@/lib/ai';
-import { MEAL_TYPE_LABEL, type Exercise, type Meal, type MealType, type Profile, type WorkoutSet } from '@/lib/types';
+import {
+  CARDIO_TYPE_LABEL,
+  CARDIO_TYPES,
+  MEAL_TYPE_LABEL,
+  type CardioLog,
+  type CardioType,
+  type Exercise,
+  type Meal,
+  type MealType,
+  type Profile,
+  type WorkoutSet,
+} from '@/lib/types';
 
 const WATER_STEP = 250;
 const MAIN_MEAL_TYPES: MealType[] = ['dorucak', 'rucak', 'vecera'];
@@ -72,6 +88,10 @@ export default function Home() {
   const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
   const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
+  const [cardioEntries, setCardioEntries] = useState<CardioLog[]>([]);
+  const [weekCardioMinutes, setWeekCardioMinutes] = useState(0);
+  const [cardioDuration, setCardioDuration] = useState('');
+  const [cardioType, setCardioType] = useState<CardioType>('hodanje');
 
   const load = useCallback(async () => {
     const [
@@ -90,6 +110,8 @@ export default function Home() {
       focusRaw,
       minutesRaw,
       equipmentRaw,
+      cardioToday,
+      cardioWeekMinutes,
     ] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
@@ -106,6 +128,8 @@ export default function Home() {
       getSetting(db, 'focus_muscle_groups'),
       getSetting(db, 'training_minutes_per_weekday'),
       getSetting(db, 'home_equipment'),
+      getCardioForDate(db, date),
+      getCardioMinutesForRange(db, addDays(date, -6), date),
     ]);
     setProfile(p);
     setWater(w);
@@ -121,6 +145,8 @@ export default function Home() {
     setCreatineStartDate(creatineStart);
     setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
     setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
+    setCardioEntries(cardioToday);
+    setWeekCardioMinutes(cardioWeekMinutes);
 
     const isTodayLoad = date === todayStr();
     if (minutesRaw) {
@@ -152,6 +178,19 @@ export default function Home() {
 
   async function handleDeleteMeal(id: number) {
     await deleteMeal(db, id);
+    load();
+  }
+
+  async function handleAddCardio() {
+    const minutes = parseInt(cardioDuration, 10);
+    if (!Number.isFinite(minutes) || minutes <= 0) return;
+    await addCardioLog(db, { date, type: cardioType, duration_minutes: minutes });
+    setCardioDuration('');
+    load();
+  }
+
+  async function handleDeleteCardio(id: number) {
+    await deleteCardioLog(db, id);
     load();
   }
 
@@ -280,6 +319,70 @@ export default function Home() {
           <TouchableOpacity style={styles.waterBtn} onPress={handleAddWater}>
             <Text style={styles.waterBtnText}>+ {WATER_STEP} ml</Text>
           </TouchableOpacity>
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Ionicons name="bicycle" size={18} color="#E07A3F" />
+            <Text style={styles.cardTitle}>Cardio (zadnjih 7 dana)</Text>
+          </View>
+          <Text style={styles.cardValue}>
+            {weekCardioMinutes} / {cardioGoalMinutes(profile.goal)} min
+          </Text>
+          <ProgressBar
+            progress={weekCardioMinutes / cardioGoalMinutes(profile.goal)}
+            color="#E07A3F"
+          />
+
+          {cardioEntries.map((c) => (
+            <View key={c.id} style={styles.listRow}>
+              <View style={styles.listRowMain}>
+                <Text style={styles.listRowTitle}>{CARDIO_TYPE_LABEL[c.type]}</Text>
+                <Text style={styles.listRowMeta}>{c.duration_minutes} min</Text>
+              </View>
+              {isToday && (
+                <TouchableOpacity onPress={() => handleDeleteCardio(c.id)}>
+                  <Text style={styles.deleteBtn}>Obriši</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
+
+          {isToday && (
+            <>
+              <View style={styles.cardioTypeRow}>
+                {CARDIO_TYPES.map((t) => (
+                  <TouchableOpacity
+                    key={t}
+                    style={[styles.cardioTypeChip, cardioType === t && styles.cardioTypeChipActive]}
+                    onPress={() => setCardioType(t)}
+                  >
+                    <Text
+                      style={[
+                        styles.cardioTypeChipText,
+                        cardioType === t && styles.cardioTypeChipTextActive,
+                      ]}
+                    >
+                      {CARDIO_TYPE_LABEL[t]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.cardioAddRow}>
+                <TextInput
+                  importantForAutofill="no"
+                  style={styles.cardioInput}
+                  placeholder="Minute"
+                  keyboardType="number-pad"
+                  value={cardioDuration}
+                  onChangeText={setCardioDuration}
+                />
+                <TouchableOpacity style={styles.waterBtn} onPress={handleAddCardio}>
+                  <Text style={styles.waterBtnText}>+ Dodaj</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
         </View>
 
         {creatineEnabled && (
@@ -540,4 +643,26 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   addExtraBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  cardioTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  cardioTypeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#F4F1EC',
+  },
+  cardioTypeChipActive: { backgroundColor: '#FBE4D2' },
+  cardioTypeChipText: { color: '#7A8B82', fontSize: 12, fontWeight: '600' },
+  cardioTypeChipTextActive: { color: '#E07A3F' },
+  cardioAddRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardioInput: {
+    borderWidth: 1,
+    borderColor: '#D7E0DB',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    fontSize: 15,
+    color: '#1C2B23',
+    backgroundColor: '#fff',
+    width: 90,
+  },
 });
