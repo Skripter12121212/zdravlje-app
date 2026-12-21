@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
   ScrollView,
   StyleSheet,
@@ -146,6 +147,7 @@ export function AddMealModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={styles.flex} behavior="height">
         <ScrollView contentContainerStyle={styles.form}>
           <Text style={styles.title}>{MEAL_TYPE_LABEL[mealType]}</Text>
 
@@ -207,6 +209,7 @@ export function AddMealModal({
             <Text style={styles.closeBtnText}>Odustani</Text>
           </TouchableOpacity>
         </ScrollView>
+        </KeyboardAvoidingView>
 
         <Modal visible={planModalOpen} animationType="slide" onRequestClose={() => setPlanModalOpen(false)}>
           <SafeAreaView style={styles.safe}>
@@ -237,6 +240,7 @@ export function AddMealModal({
           onRequestClose={() => setIngredientsModalOpen(false)}
         >
           <SafeAreaView style={styles.safe}>
+            <KeyboardAvoidingView style={styles.flex} behavior="height">
             <ScrollView contentContainerStyle={styles.list}>
               <Text style={styles.title}>Izračunaj iz sastojaka</Text>
               <TextInput
@@ -286,6 +290,7 @@ export function AddMealModal({
                 <Text style={styles.closeBtnText}>Odustani</Text>
               </TouchableOpacity>
             </ScrollView>
+            </KeyboardAvoidingView>
           </SafeAreaView>
         </Modal>
       </SafeAreaView>
@@ -295,6 +300,7 @@ export function AddMealModal({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  flex: { flex: 1 },
   form: { padding: 20, gap: 10 },
   title: { fontSize: 20, fontWeight: '800', color: '#1C2B23', marginBottom: 4, paddingHorizontal: 20 },
   row: { flexDirection: 'row', gap: 10 },

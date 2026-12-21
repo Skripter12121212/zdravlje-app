@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import {
   FlatList,
+  KeyboardAvoidingView,
   Modal,
   StyleSheet,
   Text,
@@ -161,6 +162,7 @@ export default function Trening() {
   if (selected) {
     return (
       <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <KeyboardAvoidingView style={styles.flex} behavior="height">
         <View style={styles.header}>
           <TouchableOpacity style={styles.backRow} onPress={() => setSelected(null)}>
             <Ionicons name="chevron-back" size={20} color="#2E7D5B" />
@@ -251,6 +253,7 @@ export default function Trening() {
             </View>
           )}
         />
+      </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
@@ -398,6 +401,7 @@ export default function Trening() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  flex: { flex: 1 },
   header: { padding: 20, paddingBottom: 10 },
   backRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   topBackRow: {

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
+  KeyboardAvoidingView,
   Modal,
   ScrollView,
   StyleSheet,
@@ -150,6 +151,7 @@ export default function ProfilScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <KeyboardAvoidingView style={styles.flex} behavior="height">
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
           <Row label="Dob" value={`${profile.age} god.`} />
@@ -367,9 +369,11 @@ export default function ProfilScreen() {
           <Text style={styles.editBtnText}>Uredi profil</Text>
         </TouchableOpacity>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal visible={editing} animationType="slide" onRequestClose={() => setEditing(false)}>
         <SafeAreaView style={styles.safe}>
+          <KeyboardAvoidingView style={styles.flex} behavior="height">
           <ScrollView contentContainerStyle={styles.container}>
             <Text style={styles.modalTitle}>Uredi profil</Text>
             <ProfileForm
@@ -385,6 +389,7 @@ export default function ProfilScreen() {
               <Text style={styles.cancelBtnText}>Odustani</Text>
             </TouchableOpacity>
           </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
     </SafeAreaView>
@@ -402,6 +407,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  flex: { flex: 1 },
   container: { padding: 20, gap: 16 },
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, gap: 4 },
   cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23', marginBottom: 6 },

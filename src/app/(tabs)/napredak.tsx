@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import {
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
   ScrollView,
   StyleSheet,
@@ -165,6 +166,7 @@ export default function Napredak() {
 
       <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
         <SafeAreaView style={styles.safe}>
+          <KeyboardAvoidingView style={styles.flex} behavior="height">
           <ScrollView contentContainerStyle={styles.modalContent}>
             <Text style={styles.modalTitle}>Novi check-in</Text>
 
@@ -203,6 +205,7 @@ export default function Napredak() {
               <Text style={styles.cancelBtnText}>Odustani</Text>
             </TouchableOpacity>
           </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
     </SafeAreaView>
@@ -211,6 +214,7 @@ export default function Napredak() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  flex: { flex: 1 },
   container: { padding: 20, gap: 16 },
   newBtn: { backgroundColor: '#2E7D5B', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   newBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
