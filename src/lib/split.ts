@@ -81,6 +81,14 @@ export function getExercisesForDayType(
   return result;
 }
 
+/**
+ * Preporučen broj radnih serija po vježbi za maksimalan napredak (3-4 serije po vježbi je
+ * znanstveno potkrijepljeni raspon za hipertrofiju/snagu); fokus skupine dobivaju jednu seriju više.
+ */
+export function getTargetSets(isFocus: boolean): number {
+  return isFocus ? 4 : 3;
+}
+
 export function getSubstitutes(
   exercise: Exercise,
   exercises: Exercise[],

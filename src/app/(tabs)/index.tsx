@@ -35,7 +35,13 @@ import { recommendedCreatineDoseG } from '@/lib/creatine';
 import { addDays, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
 import { computeStreak, motivationalMessage, type Streak } from '@/lib/motivation';
 import { cancelCreatineReminders, scheduleCreatineReminders } from '@/lib/notifications';
-import { DAY_TYPE_LABEL, FOCUS_GROUP_LABEL, getDayType, getExercisesForDayType } from '@/lib/split';
+import {
+  DAY_TYPE_LABEL,
+  FOCUS_GROUP_LABEL,
+  getDayType,
+  getExercisesForDayType,
+  getTargetSets,
+} from '@/lib/split';
 import { ProgressBar } from '@/components/ProgressBar';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
@@ -403,13 +409,14 @@ export default function Home() {
           ) : (
             assigned.map((ex) => {
               const doneSets = sets.filter((s) => s.exercise_id === ex.id).length;
+              const targetSets = getTargetSets(focusGroups.includes(ex.muscle_group));
               return (
                 <View key={ex.id} style={styles.listRow}>
                   <View style={styles.listRowMain}>
                     <Text style={styles.listRowTitle}>{ex.name}</Text>
                     <Text style={styles.listRowMeta}>
-                      {ex.muscle_group}
-                      {doneSets > 0 ? ` · ${doneSets} serija odrađeno` : ''}
+                      {ex.muscle_group} · {targetSets} serije
+                      {doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}
                     </Text>
                   </View>
                 </View>

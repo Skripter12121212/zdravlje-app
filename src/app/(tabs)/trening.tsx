@@ -26,7 +26,14 @@ import {
 import { addDays, dayLabelHr, dayOffsetInWeek, todayStr } from '@/lib/date';
 import { openFormVideo } from '@/lib/exerciseVideo';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
-import { DAY_TYPE_LABEL, FOCUS_GROUP_LABEL, getDayType, getExercisesForDayType, getSubstitutes } from '@/lib/split';
+import {
+  DAY_TYPE_LABEL,
+  FOCUS_GROUP_LABEL,
+  getDayType,
+  getExercisesForDayType,
+  getSubstitutes,
+  getTargetSets,
+} from '@/lib/split';
 import type { Exercise, Profile, WorkoutSet } from '@/lib/types';
 
 export default function Trening() {
@@ -143,6 +150,9 @@ export default function Trening() {
   const setsForSelected = selected
     ? sessionSets.filter((s) => s.exercise_id === selected.id)
     : [];
+  const targetSetsForSelected = selected
+    ? getTargetSets(focusGroups.includes(selected.muscle_group))
+    : 3;
 
   const exercisesDoneToday = Array.from(new Set(sessionSets.map((s) => s.exercise_id)))
     .map((id) => exercises.find((e) => e.id === id))
@@ -167,6 +177,13 @@ export default function Trening() {
               {suggestion.reps_target} ponavljanja
             </Text>
             <Text style={styles.suggestionNote}>{suggestion.note}</Text>
+            <Text style={styles.suggestionSets}>
+              Cilj: {targetSetsForSelected} radne serije
+              {setsForSelected.length > 0
+                ? ` · odrađeno ${setsForSelected.length}/${targetSetsForSelected}`
+                : ''}
+              {setsForSelected.length >= targetSetsForSelected ? ' ✓' : ''}
+            </Text>
             {suggestion.plateau && (
               <TouchableOpacity
                 style={styles.swapOnPlateauBtn}
@@ -274,13 +291,14 @@ export default function Trening() {
         }
         renderItem={({ item }) => {
           const doneSets = sessionSets.filter((s) => s.exercise_id === item.id).length;
+          const targetSets = getTargetSets(focusGroups.includes(item.muscle_group));
           return (
             <View style={styles.planRow}>
               <TouchableOpacity style={styles.planRowMain} onPress={() => setSelected(item)}>
                 <Text style={styles.planRowText}>{item.name}</Text>
                 <Text style={styles.planRowMeta}>
-                  {item.muscle_group} · {item.min_reps}-{item.max_reps} ponavljanja
-                  {doneSets > 0 ? ` · ${doneSets} serija odrađeno` : ''}
+                  {item.muscle_group} · {targetSets} serije × {item.min_reps}-{item.max_reps} ponavljanja
+                  {doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}
                 </Text>
               </TouchableOpacity>
               {isToday && (
@@ -412,6 +430,7 @@ const styles = StyleSheet.create({
   suggestionTitle: { fontSize: 12, color: '#4F6A5C', fontWeight: '700' },
   suggestionValue: { fontSize: 18, fontWeight: '800', color: '#1C2B23', marginTop: 2 },
   suggestionNote: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
+  suggestionSets: { fontSize: 12, color: '#2E7D5B', fontWeight: '700', marginTop: 6 },
   swapOnPlateauBtn: {
     backgroundColor: '#fff',
     borderRadius: 8,
