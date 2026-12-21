@@ -14,10 +14,15 @@ Notifications.setNotificationHandler({
 });
 
 async function ensureNotificationsReady(): Promise<boolean> {
-  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Podsjetnik za kreatin',
-    importance: AndroidImportance.HIGH,
-  });
+  try {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: 'Podsjetnik za kreatin',
+      importance: AndroidImportance.HIGH,
+    });
+  } catch {
+    // Kanal za obavijesti ponekad ne uspije u Expo Go-u (nepodudaranje verzije klijenta);
+    // obavijesti i dalje rade preko zadanog kanala, pa nastavljamo bez prekida.
+  }
   const { status: existing } = await Notifications.getPermissionsAsync();
   if (existing === 'granted') return true;
   const { status } = await Notifications.requestPermissionsAsync();
