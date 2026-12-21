@@ -175,9 +175,9 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           <Text style={styles.previewHint}>
             BMR {preview.bmr} kcal · TDEE {preview.tdee} kcal
           </Text>
-          {preview.weekly_rate_kg !== null && (
+          {preview.weekly_rate_kg !== null && preview.weekly_rate_kg !== 0 && (
             <Text style={styles.previewLine}>
-              Potrebna stopa: {preview.weekly_rate_kg > 0 ? '+' : ''}
+              Tempo: {preview.weekly_rate_kg > 0 ? '+' : ''}
               {preview.weekly_rate_kg} kg/tjedno
             </Text>
           )}

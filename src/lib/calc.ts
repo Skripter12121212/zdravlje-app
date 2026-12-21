@@ -101,34 +101,38 @@ interface DeadlineResult {
   realistic_date: string | null;
 }
 
+/** Ispod ove razlike (kg) smatramo da je ciljna kilaža dosegnuta. */
+const WEIGHT_REACHED_THRESHOLD_KG = 0.2;
+
+/**
+ * Uvijek cilja na maksimalnu sigurnu tjednu stopu promjene kilaže (do 1%/tjedan kod mršavljenja,
+ * 0.5%/tjedan kod dobivanja mase) — ne usporava kad je korisnik ispred rasporeda, jer je cilj
+ * najbolji mogući napredak unutar roka ili brže od toga, nikad sporije. Zadani rok se koristi
+ * samo kao provjera je li uopće ostvariv tom sigurnom stopom; ako nije, prijedlog je realniji,
+ * kasniji datum. Kad je ciljna kilaža dosegnuta, cilj postaje održavanje (TDEE).
+ */
 function calculateDeadlineCalories(input: CalorieInput, tdee: number): DeadlineResult {
   const targetWeight = input.target_weight_kg!;
   const targetDate = new Date(`${input.target_date}T00:00:00`);
   const today = new Date();
   const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-  const weeksAvailable = Math.max((targetDate.getTime() - today.getTime()) / msPerWeek, 0.1);
 
   const weightDeltaKg = targetWeight - input.weight_kg;
+  if (Math.abs(weightDeltaKg) <= WEIGHT_REACHED_THRESHOLD_KG) {
+    return { calorie_target: tdee, weekly_rate_kg: 0, unsafe_deadline: false, realistic_date: null };
+  }
+
   const losing = weightDeltaKg < 0;
-  const requestedWeeklyKg = weightDeltaKg / weeksAvailable;
-  const requestedWeeklyPct = (Math.abs(requestedWeeklyKg) / input.weight_kg) * 100;
-
   const maxSafePct = safeWeeklyPct(losing);
-  const unsafe_deadline = requestedWeeklyPct > maxSafePct;
-
-  const appliedWeeklyKg = unsafe_deadline
-    ? (losing ? -1 : 1) * (maxSafePct / 100) * input.weight_kg
-    : requestedWeeklyKg;
+  const appliedWeeklyKg = (losing ? -1 : 1) * (maxSafePct / 100) * input.weight_kg;
 
   const dailyKcalDelta = (appliedWeeklyKg * KCAL_PER_KG) / 7;
   const calorie_target = tdee + dailyKcalDelta;
 
-  let realistic_date: string | null = null;
-  if (unsafe_deadline && appliedWeeklyKg !== 0) {
-    const realisticWeeks = Math.abs(weightDeltaKg / appliedWeeklyKg);
-    const realisticMs = today.getTime() + realisticWeeks * msPerWeek;
-    realistic_date = new Date(realisticMs).toISOString().slice(0, 10);
-  }
+  const weeksNeeded = Math.abs(weightDeltaKg / appliedWeeklyKg);
+  const projectedMs = today.getTime() + weeksNeeded * msPerWeek;
+  const unsafe_deadline = projectedMs > targetDate.getTime();
+  const realistic_date = unsafe_deadline ? new Date(projectedMs).toISOString().slice(0, 10) : null;
 
   return {
     calorie_target,

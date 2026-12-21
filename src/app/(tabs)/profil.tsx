@@ -189,8 +189,10 @@ export default function ProfilScreen() {
               });
               return (
                 <>
-                  {calc.weekly_rate_kg !== null && (
+                  {calc.weekly_rate_kg !== null && calc.weekly_rate_kg !== 0 ? (
                     <Row label="Tempo" value={`${calc.weekly_rate_kg > 0 ? '+' : ''}${calc.weekly_rate_kg} kg/tjedno`} />
+                  ) : (
+                    <Row label="Tempo" value="Ciljna kilaža dosegnuta — održavanje" />
                   )}
                   {calc.unsafe_deadline && (
                     <Text style={styles.warningText}>
