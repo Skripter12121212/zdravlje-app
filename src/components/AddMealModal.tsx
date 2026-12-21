@@ -48,9 +48,13 @@ export function AddMealModal({
   const db = useSQLiteContext();
   const formScrollRef = useRef<ScrollViewInstance>(null);
   const ingredientsScrollRef = useRef<ScrollViewInstance>(null);
-  const { onFocus: onFormFocus, onScroll: onFormScroll } = useKeyboardAwareScroll(formScrollRef);
-  const { onFocus: onIngredientsFocus, onScroll: onIngredientsScroll } =
-    useKeyboardAwareScroll(ingredientsScrollRef);
+  const { onFocus: onFormFocus, onScroll: onFormScroll, onLayout: onFormLayout } =
+    useKeyboardAwareScroll(formScrollRef);
+  const {
+    onFocus: onIngredientsFocus,
+    onScroll: onIngredientsScroll,
+    onLayout: onIngredientsLayout,
+  } = useKeyboardAwareScroll(ingredientsScrollRef);
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
@@ -160,6 +164,7 @@ export function AddMealModal({
           contentContainerStyle={styles.form}
           onScroll={onFormScroll}
           scrollEventThrottle={16}
+          onLayout={onFormLayout}
         >
           <Text style={styles.title}>{MEAL_TYPE_LABEL[mealType]}</Text>
 
@@ -261,6 +266,7 @@ export function AddMealModal({
               contentContainerStyle={styles.list}
               onScroll={onIngredientsScroll}
               scrollEventThrottle={16}
+              onLayout={onIngredientsLayout}
             >
               <Text style={styles.title}>Izračunaj iz sastojaka</Text>
               <TextInput

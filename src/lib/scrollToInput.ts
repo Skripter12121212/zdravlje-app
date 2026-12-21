@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import {
-  Dimensions,
   findNodeHandle,
   Keyboard,
   UIManager,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
@@ -15,34 +15,43 @@ const EXTRA_PADDING = 16;
 /**
  * Drži fokusirano tekstualno polje iznad tipkovnice unutar zadanog ScrollViewa.
  *
- * Android edge-to-edge prozor se ne smanjuje sam od sebe kad se otvori tipkovnica, a mjerenje
- * pozicije polja odmah na fokus (prije nego se KeyboardAvoidingView/tipkovnica stigne animirati)
- * daje zastarjelu, premalu vrijednost. Zato se stvarno pomicanje radi tek kad tipkovnica stvarno
- * izađe (keyboardDidShow, nakon animacije) koristeći apsolutnu poziciju na ekranu (UIManager.measure)
- * i stvarnu visinu tipkovnice — ako je tipkovnica već otvorena (prelazak na drugo polje), radi se
- * odmah bez čekanja.
+ * Android edge-to-edge prozor se ne smanjuje sam od sebe kad se otvori tipkovnica. Pozicija polja
+ * mjeri se preko UIManager.measureLayout RELATIVNO prema samom ScrollViewu (ne prema cijelom
+ * ekranu) — ta vrijednost već uračunava trenutni scroll, pa pokazuje koliko polje trenutno strši
+ * izvan vidljivog dijela ScrollViewa. Taj "višak" se onda doda na trenutni scroll offset.
+ * (Prijašnja verzija je tu istu izmjerenu vrijednost tretirala kao apsolutnu poziciju u sadržaju,
+ * pa je polje skakalo na vrh; druga verzija je mjerila apsolutnu poziciju na ekranu preko
+ * UIManager.measure, čiji callback na pojedinim poljima/komponentama ne okida pouzdano, pa se
+ * skrolanje uopće nije dogodilo.)
  *
- * Koristi se tako da se na ScrollView zalijepi vraćeni `onScroll` i `scrollRef`, a na svaki
- * TextInput unutar njega vraćeni `onFocus`. Trenutna visina tipkovnice prati se preko
+ * Koristi se tako da se na ScrollView zalijepe vraćeni `onScroll`, `onLayout` i `scrollRef`, a na
+ * svaki TextInput unutar njega vraćeni `onFocus`. Trenutna visina tipkovnice prati se preko
  * keyboardDidShow/keyboardDidHide, umjesto Keyboard.metrics(), jer se metrics() na Androidu
  * pokazao nepouzdanim (vraćao je nulu i kad je tipkovnica otvorena, pa se pomicanje gasilo).
  */
 export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance | null>) {
   const scrollOffsetRef = useRef(0);
+  const viewportHeightRef = useRef(0);
   const currentKeyboardHeightRef = useRef(0);
   const pendingInputHandleRef = useRef<number | null>(null);
 
   const adjustForInput = useCallback(
     (inputNodeHandle: number, keyboardHeight: number) => {
-      if (keyboardHeight <= 0) return;
-      UIManager.measure(inputNodeHandle, (_x, _y, _width, height, _pageX, pageY) => {
-        const screenHeight = Dimensions.get('window').height;
-        const keyboardTop = screenHeight - keyboardHeight;
-        const overlap = pageY + height - keyboardTop + EXTRA_PADDING;
-        if (overlap > 0) {
-          scrollRef.current?.scrollTo({ y: scrollOffsetRef.current + overlap, animated: true });
+      if (keyboardHeight <= 0 || viewportHeightRef.current <= 0) return;
+      const scrollNodeHandle = findNodeHandle(scrollRef.current);
+      if (scrollNodeHandle == null) return;
+      UIManager.measureLayout(
+        inputNodeHandle,
+        scrollNodeHandle,
+        () => {},
+        (_x, y, _width, height) => {
+          const availableHeight = viewportHeightRef.current - keyboardHeight;
+          const overlap = y + height - availableHeight + EXTRA_PADDING;
+          if (overlap > 0) {
+            scrollRef.current?.scrollTo({ y: scrollOffsetRef.current + overlap, animated: true });
+          }
         }
-      });
+      );
     },
     [scrollRef]
   );
@@ -69,6 +78,10 @@ export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance |
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
   }, []);
 
+  const onLayout = useCallback((event: LayoutChangeEvent) => {
+    viewportHeightRef.current = event.nativeEvent.layout.height;
+  }, []);
+
   const onFocus = useCallback(
     (event: TextInputFocusEvent) => {
       const inputNodeHandle = findNodeHandle(event.target);
@@ -85,5 +98,5 @@ export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance |
     [adjustForInput]
   );
 
-  return { onFocus, onScroll };
+  return { onFocus, onScroll, onLayout };
 }

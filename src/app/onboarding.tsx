@@ -10,7 +10,7 @@ import { ProfileForm } from '@/components/ProfileForm';
 export default function Onboarding() {
   const db = useSQLiteContext();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { onFocus, onScroll } = useKeyboardAwareScroll(scrollRef);
+  const { onFocus, onScroll, onLayout } = useKeyboardAwareScroll(scrollRef);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -20,6 +20,7 @@ export default function Onboarding() {
           contentContainerStyle={styles.container}
           onScroll={onScroll}
           scrollEventThrottle={16}
+          onLayout={onLayout}
         >
           <Text style={styles.title}>Dobrodošao!</Text>
           <Text style={styles.subtitle}>

@@ -29,7 +29,7 @@ const SLOT_LABEL: Record<PhotoSlot, string> = { front: 'Sprijeda', side: 'Sa str
 export default function Napredak() {
   const db = useSQLiteContext();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { onFocus: onFieldFocus, onScroll } = useKeyboardAwareScroll(scrollRef);
+  const { onFocus: onFieldFocus, onScroll, onLayout } = useKeyboardAwareScroll(scrollRef);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [weekly, setWeekly] = useState<WeeklyStats | null>(null);
@@ -176,6 +176,7 @@ export default function Napredak() {
             contentContainerStyle={styles.modalContent}
             onScroll={onScroll}
             scrollEventThrottle={16}
+            onLayout={onLayout}
           >
             <Text style={styles.modalTitle}>Novi check-in</Text>
 

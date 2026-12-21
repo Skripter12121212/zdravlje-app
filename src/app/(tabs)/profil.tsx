@@ -30,8 +30,9 @@ export default function ProfilScreen() {
   const db = useSQLiteContext();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const editScrollRef = useRef<ScrollViewInstance>(null);
-  const { onFocus: onFieldFocus, onScroll } = useKeyboardAwareScroll(scrollRef);
-  const { onFocus: onEditFieldFocus, onScroll: onEditScroll } = useKeyboardAwareScroll(editScrollRef);
+  const { onFocus: onFieldFocus, onScroll, onLayout } = useKeyboardAwareScroll(scrollRef);
+  const { onFocus: onEditFieldFocus, onScroll: onEditScroll, onLayout: onEditLayout } =
+    useKeyboardAwareScroll(editScrollRef);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
   const [apiKey, setApiKey] = useState('');
@@ -163,6 +164,7 @@ export default function ProfilScreen() {
         contentContainerStyle={styles.container}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        onLayout={onLayout}
       >
         <View style={styles.card}>
           <Row label="Dob" value={`${profile.age} god.`} />
@@ -393,6 +395,7 @@ export default function ProfilScreen() {
             contentContainerStyle={styles.container}
             onScroll={onEditScroll}
             scrollEventThrottle={16}
+            onLayout={onEditLayout}
           >
             <Text style={styles.modalTitle}>Uredi profil</Text>
             <ProfileForm
