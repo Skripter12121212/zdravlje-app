@@ -206,6 +206,26 @@ export async function getExerciseHistory(
   return result;
 }
 
+/** Zadnji datum kad je svaka od navedenih vježbi odrađena (ako nikad, nema unosa za taj id). */
+export async function getLastUsedDates(
+  db: SQLiteDatabase,
+  exerciseIds: number[]
+): Promise<Record<number, string>> {
+  if (exerciseIds.length === 0) return {};
+  const placeholders = exerciseIds.map(() => '?').join(',');
+  const rows = await db.getAllAsync<{ exercise_id: number; date: string }>(
+    `SELECT ws.exercise_id as exercise_id, MAX(s.date) as date
+     FROM workout_sets ws
+     JOIN workout_sessions s ON s.id = ws.session_id
+     WHERE ws.exercise_id IN (${placeholders})
+     GROUP BY ws.exercise_id`,
+    exerciseIds
+  );
+  const result: Record<number, string> = {};
+  for (const row of rows) result[row.exercise_id] = row.date;
+  return result;
+}
+
 // ---- Tjedni check-in ----
 
 export async function addCheckIn(

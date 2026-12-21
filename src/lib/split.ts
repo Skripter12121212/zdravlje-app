@@ -113,3 +113,32 @@ export function getSubstitutes(
     (e) => e.muscle_group === exercise.muscle_group && e.id !== exercise.id
   );
 }
+
+/**
+ * Najbolja zamjenska vježba kod zastoja: ista mišićna skupina, isti način praćenja
+ * (ponavljanja/vrijeme) da napredak ostane mjerljiv, a najviše se boduje ona koja se
+ * najdulje nije radila (ili se nikad nije radila) — daje mišiću stvarno nov podražaj,
+ * umjesto nasumičnog mijenjanja. Kod izjednačenja prednost ima drugačija vrsta opreme
+ * (npr. šipka → bučice) jer mijenja zahtjev na stabilizaciju i tako lakše probija zastoj.
+ */
+export function rankSubstitutes(
+  exercise: Exercise,
+  exercises: Exercise[],
+  equipment: string[] | null | undefined,
+  lastUsedDates: Record<number, string>
+): Exercise[] {
+  const candidates = filterByEquipment(exercises, equipment).filter(
+    (e) =>
+      e.muscle_group === exercise.muscle_group &&
+      e.id !== exercise.id &&
+      e.tracking_type === exercise.tracking_type
+  );
+  return candidates.sort((a, b) => {
+    const dateA = lastUsedDates[a.id] ?? '';
+    const dateB = lastUsedDates[b.id] ?? '';
+    if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+    const aSameEquip = a.equipment === exercise.equipment ? 1 : 0;
+    const bSameEquip = b.equipment === exercise.equipment ? 1 : 0;
+    return aSameEquip - bSameEquip;
+  });
+}

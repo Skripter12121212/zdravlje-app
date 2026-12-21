@@ -17,6 +17,7 @@ import {
   addSet,
   getExerciseHistory,
   getExercises,
+  getLastUsedDates,
   getOrCreateSessionForDate,
   getProfile,
   getSetting,
@@ -36,6 +37,7 @@ import {
   getExercisesForDayType,
   getSubstitutes,
   getTargetSets,
+  rankSubstitutes,
 } from '@/lib/split';
 import type { Exercise, Profile, WorkoutSet } from '@/lib/types';
 
@@ -52,6 +54,9 @@ export default function Trening() {
   const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [subsModalFor, setSubsModalFor] = useState<Exercise | null>(null);
+  const [recommendedSub, setRecommendedSub] = useState<{ original: Exercise; replacement: Exercise } | null>(
+    null
+  );
   const [selected, setSelected] = useState<Exercise | null>(null);
   const [showDemo, setShowDemo] = useState(false);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
@@ -137,10 +142,23 @@ export default function Trening() {
     setSubstitutions(updated);
     await setSetting(db, `subs_${date}`, JSON.stringify(updated));
     setSubsModalFor(null);
+    setRecommendedSub(null);
     if (selected?.id === original.id) {
       setSelected(replacement);
       setShowDemo(false);
     }
+  }
+
+  async function handlePlateauSwapRequest(exercise: Exercise) {
+    const candidates = getSubstitutes(exercise, exercises, equipmentFilter);
+    const lastUsed = await getLastUsedDates(db, candidates.map((c) => c.id));
+    const ranked = rankSubstitutes(exercise, exercises, equipmentFilter, lastUsed);
+    if (ranked.length === 0) {
+      setSubsModalFor(exercise);
+      return;
+    }
+    setSelected(null);
+    setRecommendedSub({ original: exercise, replacement: ranked[0] });
   }
 
   const dayType = profile ? getDayType(profile.days_per_week, date) : 'odmor';
@@ -195,12 +213,9 @@ export default function Trening() {
             {suggestion.plateau && (
               <TouchableOpacity
                 style={styles.swapOnPlateauBtn}
-                onPress={() => {
-                  setSubsModalFor(selected);
-                  setSelected(null);
-                }}
+                onPress={() => handlePlateauSwapRequest(selected)}
               >
-                <Text style={styles.swapOnPlateauBtnText}>Pogledaj zamjensku vježbu</Text>
+                <Text style={styles.swapOnPlateauBtnText}>Predloži zamjensku vježbu</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -384,6 +399,46 @@ export default function Trening() {
       </Modal>
 
       <Modal
+        visible={!!recommendedSub}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setRecommendedSub(null)}
+      >
+        <View style={styles.recommendOverlay}>
+          <View style={styles.recommendCard}>
+            <Text style={styles.modalTitle}>Napredak na &quot;{recommendedSub?.original.name}&quot; staje</Text>
+            <Text style={styles.recommendLabel}>Preporučena zamjena za bolji napredak:</Text>
+            <Text style={styles.recommendName}>{recommendedSub?.replacement.name}</Text>
+            <Text style={styles.recommendReason}>
+              Ista mišićna skupina, novi podražaj za mišić (vježba koju si najdulje nisi radio ili je
+              nikad nisi radio) — tako se tijelo ponovno prilagođava i napredak nastavlja.
+            </Text>
+            <TouchableOpacity
+              style={styles.recommendAcceptBtn}
+              onPress={() =>
+                recommendedSub && handleSubstitute(recommendedSub.original, recommendedSub.replacement)
+              }
+            >
+              <Text style={styles.recommendAcceptBtnText}>Prihvati zamjenu</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.recommendSecondaryBtn}
+              onPress={() => {
+                const original = recommendedSub?.original;
+                setRecommendedSub(null);
+                if (original) setSubsModalFor(original);
+              }}
+            >
+              <Text style={styles.recommendSecondaryBtnText}>Prikaži sve opcije (npr. zbog ozljede)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.recommendSecondaryBtn} onPress={() => setRecommendedSub(null)}>
+              <Text style={styles.recommendSecondaryBtnText}>Zadrži trenutnu vježbu</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
         visible={!!subsModalFor}
         animationType="slide"
         onRequestClose={() => setSubsModalFor(null)}
@@ -529,4 +584,29 @@ const styles = StyleSheet.create({
   exerciseMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
   closeBtn: { padding: 16, alignItems: 'center' },
   closeBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  recommendOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  recommendCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingBottom: 12,
+  },
+  recommendLabel: { fontSize: 13, color: '#7A8B82', paddingHorizontal: 20, marginTop: -8 },
+  recommendName: { fontSize: 20, fontWeight: '800', color: '#1C2B23', paddingHorizontal: 20, marginTop: 4 },
+  recommendReason: { fontSize: 13, color: '#4A5A50', paddingHorizontal: 20, marginTop: 10, lineHeight: 18 },
+  recommendAcceptBtn: {
+    backgroundColor: '#2E7D5B',
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 18,
+    marginHorizontal: 20,
+  },
+  recommendAcceptBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  recommendSecondaryBtn: { paddingVertical: 12, alignItems: 'center' },
+  recommendSecondaryBtnText: { color: '#7A8B82', fontWeight: '600', fontSize: 13 },
 });
