@@ -4,24 +4,30 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { saveProfile } from '@/db/queries';
-import { scrollFieldIntoView } from '@/lib/scrollToInput';
+import { useKeyboardAwareScroll } from '@/lib/scrollToInput';
 import { ProfileForm } from '@/components/ProfileForm';
 
 export default function Onboarding() {
   const db = useSQLiteContext();
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onFocus, onScroll } = useKeyboardAwareScroll(scrollRef);
 
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior="height">
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.container}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.container}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+        >
           <Text style={styles.title}>Dobrodošao!</Text>
           <Text style={styles.subtitle}>
             Popuni osnovne podatke da izračunamo tvoje dnevne ciljeve kalorija i proteina.
           </Text>
           <ProfileForm
             submitLabel="Spremi i započni"
-            onFieldFocus={(e) => scrollFieldIntoView(scrollRef.current, e)}
+            onFieldFocus={onFocus}
             onSubmit={async (values) => {
               await saveProfile(db, values);
               router.replace('/(tabs)');

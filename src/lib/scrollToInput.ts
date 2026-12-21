@@ -1,27 +1,76 @@
-import { findNodeHandle, UIManager, type ScrollViewInstance, type TextInputFocusEvent } from 'react-native';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import {
+  Dimensions,
+  findNodeHandle,
+  Keyboard,
+  UIManager,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type TextInputFocusEvent,
+} from 'react-native';
+
+const EXTRA_PADDING = 16;
 
 /**
- * Scrolla fokusirano tekstualno polje iznad tipkovnice unutar zadanog ScrollViewa (polja niže na
- * ekranu inače ostanu skrivena iza tipkovnice jer Android edge-to-edge prozor više ne smanjuje
- * sadržaj sam od sebe). Pozovi je iz onFocus handlera: onFocus={(e) => scrollFieldIntoView(ref.current, e)}.
+ * Drži fokusirano tekstualno polje iznad tipkovnice unutar zadanog ScrollViewa.
+ *
+ * Android edge-to-edge prozor se ne smanjuje sam od sebe kad se otvori tipkovnica, a mjerenje
+ * pozicije polja odmah na fokus (prije nego se KeyboardAvoidingView/tipkovnica stigne animirati)
+ * daje zastarjelu, premalu vrijednost. Zato se stvarno pomicanje radi tek kad tipkovnica stvarno
+ * izađe (keyboardDidShow, nakon animacije) koristeći apsolutnu poziciju na ekranu (UIManager.measure)
+ * i stvarnu visinu tipkovnice — ako je tipkovnica već otvorena (prelazak na drugo polje), radi se
+ * odmah bez čekanja.
+ *
+ * Koristi se tako da se na ScrollView zalijepi vraćeni `onScroll` i `scrollRef`, a na svaki
+ * TextInput unutar njega vraćeni `onFocus`.
  */
-export function scrollFieldIntoView(
-  scrollResponder: ScrollViewInstance | null,
-  event: TextInputFocusEvent,
-  extraOffset = 24
-): void {
-  const scrollNodeHandle = scrollResponder && findNodeHandle(scrollResponder);
-  const inputNodeHandle = findNodeHandle(event.target);
-  if (!scrollNodeHandle || !inputNodeHandle) return;
+export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance | null>) {
+  const scrollOffsetRef = useRef(0);
+  const pendingInputHandleRef = useRef<number | null>(null);
 
-  requestAnimationFrame(() => {
-    UIManager.measureLayout(
-      inputNodeHandle,
-      scrollNodeHandle,
-      () => {},
-      (_x: number, y: number) => {
-        scrollResponder?.scrollTo({ y: Math.max(0, y - extraOffset), animated: true });
+  const adjustForInput = useCallback(
+    (inputNodeHandle: number, keyboardHeight: number) => {
+      if (keyboardHeight <= 0) return;
+      UIManager.measure(inputNodeHandle, (_x, _y, _width, height, _pageX, pageY) => {
+        const screenHeight = Dimensions.get('window').height;
+        const keyboardTop = screenHeight - keyboardHeight;
+        const overlap = pageY + height - keyboardTop + EXTRA_PADDING;
+        if (overlap > 0) {
+          scrollRef.current?.scrollTo({ y: scrollOffsetRef.current + overlap, animated: true });
+        }
+      });
+    },
+    [scrollRef]
+  );
+
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', (e) => {
+      const inputHandle = pendingInputHandleRef.current;
+      pendingInputHandleRef.current = null;
+      if (inputHandle == null) return;
+      adjustForInput(inputHandle, e.endCoordinates?.height ?? 0);
+    });
+    return () => sub.remove();
+  }, [adjustForInput]);
+
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+  }, []);
+
+  const onFocus = useCallback(
+    (event: TextInputFocusEvent) => {
+      const inputNodeHandle = findNodeHandle(event.target);
+      if (inputNodeHandle == null) return;
+      const metrics = Keyboard.metrics();
+      if (metrics) {
+        adjustForInput(inputNodeHandle, metrics.height);
+      } else {
+        pendingInputHandleRef.current = inputNodeHandle;
       }
-    );
-  });
+    },
+    [adjustForInput]
+  );
+
+  return { onFocus, onScroll };
 }

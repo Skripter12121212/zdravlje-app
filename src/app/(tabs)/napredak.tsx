@@ -19,7 +19,7 @@ import { addCheckIn, getCheckIns, getProfile, getWeeklyStats, type WeeklyStats }
 import { todayStr, formatDateHr, addDays } from '@/lib/date';
 import { waterGoalMl } from '@/lib/calc';
 import { pickAndStorePhoto } from '@/lib/photos';
-import { scrollFieldIntoView } from '@/lib/scrollToInput';
+import { useKeyboardAwareScroll } from '@/lib/scrollToInput';
 import { LineChart } from '@/components/LineChart';
 import type { CheckIn, Profile } from '@/lib/types';
 
@@ -29,6 +29,7 @@ const SLOT_LABEL: Record<PhotoSlot, string> = { front: 'Sprijeda', side: 'Sa str
 export default function Napredak() {
   const db = useSQLiteContext();
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onFocus: onFieldFocus, onScroll } = useKeyboardAwareScroll(scrollRef);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [weekly, setWeekly] = useState<WeeklyStats | null>(null);
@@ -170,7 +171,12 @@ export default function Napredak() {
       <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
         <SafeAreaView style={styles.safe}>
           <KeyboardAvoidingView style={styles.flex} behavior="height">
-          <ScrollView ref={scrollRef} contentContainerStyle={styles.modalContent}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.modalContent}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+          >
             <Text style={styles.modalTitle}>Novi check-in</Text>
 
             <TextInput
@@ -180,7 +186,7 @@ export default function Napredak() {
               keyboardType="decimal-pad"
               value={weight}
               onChangeText={setWeight}
-              onFocus={(e) => scrollFieldIntoView(scrollRef.current, e)}
+              onFocus={onFieldFocus}
             />
             <TextInput
               importantForAutofill="no"
@@ -189,7 +195,7 @@ export default function Napredak() {
               keyboardType="decimal-pad"
               value={waist}
               onChangeText={setWaist}
-              onFocus={(e) => scrollFieldIntoView(scrollRef.current, e)}
+              onFocus={onFieldFocus}
             />
 
             {(['front', 'side', 'back'] as PhotoSlot[]).map((slot) => (

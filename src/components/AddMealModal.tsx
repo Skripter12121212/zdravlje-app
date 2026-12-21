@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addMeal, getMealPlan } from '@/db/queries';
 import { dayOffsetInWeek, weekStartStr } from '@/lib/date';
-import { scrollFieldIntoView } from '@/lib/scrollToInput';
+import { useKeyboardAwareScroll } from '@/lib/scrollToInput';
 import {
   estimateMealFromIngredients,
   estimateMealFromPhoto,
@@ -48,6 +48,9 @@ export function AddMealModal({
   const db = useSQLiteContext();
   const formScrollRef = useRef<ScrollViewInstance>(null);
   const ingredientsScrollRef = useRef<ScrollViewInstance>(null);
+  const { onFocus: onFormFocus, onScroll: onFormScroll } = useKeyboardAwareScroll(formScrollRef);
+  const { onFocus: onIngredientsFocus, onScroll: onIngredientsScroll } =
+    useKeyboardAwareScroll(ingredientsScrollRef);
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
@@ -152,7 +155,12 @@ export function AddMealModal({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior="height">
-        <ScrollView ref={formScrollRef} contentContainerStyle={styles.form}>
+        <ScrollView
+          ref={formScrollRef}
+          contentContainerStyle={styles.form}
+          onScroll={onFormScroll}
+          scrollEventThrottle={16}
+        >
           <Text style={styles.title}>{MEAL_TYPE_LABEL[mealType]}</Text>
 
           <Text style={styles.sourceLabel}>Kako znaš što si pojeo?</Text>
@@ -182,7 +190,7 @@ export function AddMealModal({
             placeholder="Naziv obroka"
             value={name}
             onChangeText={setName}
-            onFocus={(e) => scrollFieldIntoView(formScrollRef.current, e)}
+            onFocus={onFormFocus}
           />
           <View style={styles.row}>
             <TextInput
@@ -192,7 +200,7 @@ export function AddMealModal({
               keyboardType="number-pad"
               value={calories}
               onChangeText={setCalories}
-              onFocus={(e) => scrollFieldIntoView(formScrollRef.current, e)}
+              onFocus={onFormFocus}
             />
             <TextInput
               importantForAutofill="no"
@@ -201,7 +209,7 @@ export function AddMealModal({
               keyboardType="decimal-pad"
               value={protein}
               onChangeText={setProtein}
-              onFocus={(e) => scrollFieldIntoView(formScrollRef.current, e)}
+              onFocus={onFormFocus}
             />
           </View>
 
@@ -248,7 +256,12 @@ export function AddMealModal({
         >
           <SafeAreaView style={styles.safe}>
             <KeyboardAvoidingView style={styles.flex} behavior="height">
-            <ScrollView ref={ingredientsScrollRef} contentContainerStyle={styles.list}>
+            <ScrollView
+              ref={ingredientsScrollRef}
+              contentContainerStyle={styles.list}
+              onScroll={onIngredientsScroll}
+              scrollEventThrottle={16}
+            >
               <Text style={styles.title}>Izračunaj iz sastojaka</Text>
               <TextInput
                 importantForAutofill="no"
@@ -256,7 +269,7 @@ export function AddMealModal({
                 placeholder="Naziv obroka (opcionalno)"
                 value={ingredientsMealName}
                 onChangeText={setIngredientsMealName}
-                onFocus={(e) => scrollFieldIntoView(ingredientsScrollRef.current, e)}
+                onFocus={onIngredientsFocus}
               />
               {ingredientRows.map((row, i) => (
                 <View key={i} style={styles.row}>
@@ -266,7 +279,7 @@ export function AddMealModal({
                     placeholder="Sastojak (npr. piletina)"
                     value={row.name}
                     onChangeText={(v) => updateIngredientRow(i, 'name', v)}
-                    onFocus={(e) => scrollFieldIntoView(ingredientsScrollRef.current, e)}
+                    onFocus={onIngredientsFocus}
                   />
                   <TextInput
                     importantForAutofill="no"
@@ -274,7 +287,7 @@ export function AddMealModal({
                     placeholder="Količina (npr. 200g)"
                     value={row.qty}
                     onChangeText={(v) => updateIngredientRow(i, 'qty', v)}
-                    onFocus={(e) => scrollFieldIntoView(ingredientsScrollRef.current, e)}
+                    onFocus={onIngredientsFocus}
                   />
                 </View>
               ))}
