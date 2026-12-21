@@ -23,10 +23,13 @@ const EXTRA_PADDING = 16;
  * odmah bez čekanja.
  *
  * Koristi se tako da se na ScrollView zalijepi vraćeni `onScroll` i `scrollRef`, a na svaki
- * TextInput unutar njega vraćeni `onFocus`.
+ * TextInput unutar njega vraćeni `onFocus`. Trenutna visina tipkovnice prati se preko
+ * keyboardDidShow/keyboardDidHide, umjesto Keyboard.metrics(), jer se metrics() na Androidu
+ * pokazao nepouzdanim (vraćao je nulu i kad je tipkovnica otvorena, pa se pomicanje gasilo).
  */
 export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance | null>) {
   const scrollOffsetRef = useRef(0);
+  const currentKeyboardHeightRef = useRef(0);
   const pendingInputHandleRef = useRef<number | null>(null);
 
   const adjustForInput = useCallback(
@@ -45,13 +48,21 @@ export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance |
   );
 
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidShow', (e) => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      const keyboardHeight = e.endCoordinates?.height ?? 0;
+      currentKeyboardHeightRef.current = keyboardHeight;
       const inputHandle = pendingInputHandleRef.current;
       pendingInputHandleRef.current = null;
       if (inputHandle == null) return;
-      adjustForInput(inputHandle, e.endCoordinates?.height ?? 0);
+      adjustForInput(inputHandle, keyboardHeight);
     });
-    return () => sub.remove();
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      currentKeyboardHeightRef.current = 0;
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, [adjustForInput]);
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -62,10 +73,12 @@ export function useKeyboardAwareScroll(scrollRef: RefObject<ScrollViewInstance |
     (event: TextInputFocusEvent) => {
       const inputNodeHandle = findNodeHandle(event.target);
       if (inputNodeHandle == null) return;
-      const metrics = Keyboard.metrics();
-      if (metrics) {
-        adjustForInput(inputNodeHandle, metrics.height);
+      if (currentKeyboardHeightRef.current > 0) {
+        // Tipkovnica je već otvorena (prelazak na drugo polje) — nema novog keyboardDidShow pa se
+        // pomak radi odmah sa zadnjom poznatom visinom tipkovnice.
+        adjustForInput(inputNodeHandle, currentKeyboardHeightRef.current);
       } else {
+        // Tipkovnica se tek otvara — pričekaj keyboardDidShow da dobijemo stvarnu visinu.
         pendingInputHandleRef.current = inputNodeHandle;
       }
     },
