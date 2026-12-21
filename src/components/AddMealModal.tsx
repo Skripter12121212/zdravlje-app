@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -13,10 +13,12 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addMeal, getMealPlan } from '@/db/queries';
 import { dayOffsetInWeek, weekStartStr } from '@/lib/date';
+import { scrollFieldIntoView } from '@/lib/scrollToInput';
 import {
   estimateMealFromIngredients,
   estimateMealFromPhoto,
@@ -44,6 +46,8 @@ export function AddMealModal({
   onSaved: () => void;
 }) {
   const db = useSQLiteContext();
+  const formScrollRef = useRef<ScrollViewInstance>(null);
+  const ingredientsScrollRef = useRef<ScrollViewInstance>(null);
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
@@ -148,7 +152,7 @@ export function AddMealModal({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior="height">
-        <ScrollView contentContainerStyle={styles.form}>
+        <ScrollView ref={formScrollRef} contentContainerStyle={styles.form}>
           <Text style={styles.title}>{MEAL_TYPE_LABEL[mealType]}</Text>
 
           <Text style={styles.sourceLabel}>Kako znaš što si pojeo?</Text>
@@ -178,6 +182,7 @@ export function AddMealModal({
             placeholder="Naziv obroka"
             value={name}
             onChangeText={setName}
+            onFocus={(e) => scrollFieldIntoView(formScrollRef.current, e)}
           />
           <View style={styles.row}>
             <TextInput
@@ -187,6 +192,7 @@ export function AddMealModal({
               keyboardType="number-pad"
               value={calories}
               onChangeText={setCalories}
+              onFocus={(e) => scrollFieldIntoView(formScrollRef.current, e)}
             />
             <TextInput
               importantForAutofill="no"
@@ -195,6 +201,7 @@ export function AddMealModal({
               keyboardType="decimal-pad"
               value={protein}
               onChangeText={setProtein}
+              onFocus={(e) => scrollFieldIntoView(formScrollRef.current, e)}
             />
           </View>
 
@@ -241,7 +248,7 @@ export function AddMealModal({
         >
           <SafeAreaView style={styles.safe}>
             <KeyboardAvoidingView style={styles.flex} behavior="height">
-            <ScrollView contentContainerStyle={styles.list}>
+            <ScrollView ref={ingredientsScrollRef} contentContainerStyle={styles.list}>
               <Text style={styles.title}>Izračunaj iz sastojaka</Text>
               <TextInput
                 importantForAutofill="no"
@@ -249,6 +256,7 @@ export function AddMealModal({
                 placeholder="Naziv obroka (opcionalno)"
                 value={ingredientsMealName}
                 onChangeText={setIngredientsMealName}
+                onFocus={(e) => scrollFieldIntoView(ingredientsScrollRef.current, e)}
               />
               {ingredientRows.map((row, i) => (
                 <View key={i} style={styles.row}>
@@ -258,6 +266,7 @@ export function AddMealModal({
                     placeholder="Sastojak (npr. piletina)"
                     value={row.name}
                     onChangeText={(v) => updateIngredientRow(i, 'name', v)}
+                    onFocus={(e) => scrollFieldIntoView(ingredientsScrollRef.current, e)}
                   />
                   <TextInput
                     importantForAutofill="no"
@@ -265,6 +274,7 @@ export function AddMealModal({
                     placeholder="Količina (npr. 200g)"
                     value={row.qty}
                     onChangeText={(v) => updateIngredientRow(i, 'qty', v)}
+                    onFocus={(e) => scrollFieldIntoView(ingredientsScrollRef.current, e)}
                   />
                 </View>
               ))}

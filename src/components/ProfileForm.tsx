@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputFocusEvent } from 'react-native';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import type { Goal, Location, Profile, Sex } from '@/lib/types';
 
@@ -9,13 +9,15 @@ interface Props {
   initial?: Partial<FormValues>;
   submitLabel: string;
   onSubmit: (values: FormValues) => void;
+  /** Poziva se kad se bilo koje tekstualno polje fokusira — koristi roditelj da ga scrolla iznad tipkovnice. */
+  onFieldFocus?: (event: TextInputFocusEvent) => void;
 }
 
 const SEX_OPTIONS: Sex[] = ['muski', 'zenski'];
 const GOAL_OPTIONS: Goal[] = ['mrsavljenje', 'misicna_masa', 'oboje'];
 const LOCATION_OPTIONS: Location[] = ['teretana', 'kuca'];
 
-export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
+export function ProfileForm({ initial, submitLabel, onSubmit, onFieldFocus }: Props) {
   const [age, setAge] = useState(initial?.age ? String(initial.age) : '');
   const [height, setHeight] = useState(initial?.height_cm ? String(initial.height_cm) : '');
   const [weight, setWeight] = useState(initial?.weight_kg ? String(initial.weight_kg) : '');
@@ -85,6 +87,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           keyboardType="number-pad"
           value={age}
           onChangeText={setAge}
+          onFocus={onFieldFocus}
           placeholder="npr. 30"
         />
       </Field>
@@ -96,6 +99,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           keyboardType="decimal-pad"
           value={height}
           onChangeText={setHeight}
+          onFocus={onFieldFocus}
           placeholder="npr. 180"
         />
       </Field>
@@ -107,6 +111,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           keyboardType="decimal-pad"
           value={weight}
           onChangeText={setWeight}
+          onFocus={onFieldFocus}
           placeholder="npr. 85"
         />
       </Field>
@@ -148,6 +153,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           keyboardType="decimal-pad"
           value={targetWeight}
           onChangeText={setTargetWeight}
+          onFocus={onFieldFocus}
           placeholder="npr. 80"
         />
       </Field>
@@ -158,6 +164,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           style={styles.input}
           value={targetDate}
           onChangeText={setTargetDate}
+          onFocus={onFieldFocus}
           placeholder="npr. 2026-06-01"
         />
         {hasTarget && !targetValid && (
