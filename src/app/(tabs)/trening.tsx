@@ -34,6 +34,7 @@ import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { CoreCircuitModal } from '@/components/CoreCircuitModal';
 import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
 import { recommendedRirTarget } from '@/lib/rir';
+import { recommendedRestSeconds, formatRestTime } from '@/lib/restTimer';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import {
   DAY_TYPE_LABEL,
@@ -70,6 +71,14 @@ export default function Trening() {
   const [coreTier, setCoreTier] = useState(1);
   const [coreDoneToday, setCoreDoneToday] = useState(false);
   const [coreCircuitOpen, setCoreCircuitOpen] = useState(false);
+  const [restSecondsLeft, setRestSecondsLeft] = useState<number | null>(null);
+  const [restExerciseId, setRestExerciseId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (restSecondsLeft === null || restSecondsLeft <= 0) return undefined;
+    const t = setTimeout(() => setRestSecondsLeft((s) => (s !== null ? s - 1 : null)), 1000);
+    return () => clearTimeout(t);
+  }, [restSecondsLeft]);
 
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
@@ -153,6 +162,8 @@ export default function Trening() {
     setReps('');
     setRir('');
     setSessionSets(await getSetsForSession(db, sessionId));
+    setRestSecondsLeft(recommendedRestSeconds(selected));
+    setRestExerciseId(selected.id);
   }
 
   async function handleSubstitute(original: Exercise, replacement: Exercise) {
@@ -299,6 +310,14 @@ export default function Trening() {
             <TouchableOpacity style={styles.addBtn} onPress={handleAddSet}>
               <Text style={styles.addBtnText}>Dodaj seriju</Text>
             </TouchableOpacity>
+            {restSecondsLeft !== null && restSecondsLeft > 0 && restExerciseId === selected.id && (
+              <View style={styles.restBar}>
+                <Text style={styles.restBarText}>Odmor: {formatRestTime(restSecondsLeft)}</Text>
+                <TouchableOpacity onPress={() => setRestSecondsLeft(null)}>
+                  <Text style={styles.restBarSkip}>Preskoči</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         )}
 
@@ -641,6 +660,17 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 10,
   },
+  restBar: {
+    marginTop: 12,
+    backgroundColor: '#EAF4EF',
+    borderRadius: 10,
+    padding: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  restBarText: { color: '#1C2B23', fontWeight: '800', fontSize: 16 },
+  restBarSkip: { color: '#2E7D5B', fontWeight: '700' },
   coreCircuitBtnText: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
   coreCircuitBtnHint: { color: '#A15C1E', fontSize: 12, marginTop: 4 },
   coreCircuitPreview: {
