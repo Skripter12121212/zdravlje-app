@@ -81,6 +81,7 @@ const CARDIO_MET: Record<CardioType, number> = {
   trcanje: 8.0,
   bicikl: 7.0,
   veslanje: 7.0,
+  intervalni: 8.5,
   ostalo: 6.0,
 };
 

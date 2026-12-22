@@ -52,6 +52,7 @@ import {
   type Streak,
 } from '@/lib/motivation';
 import { ProgressBoostModal } from '@/components/ProgressBoostModal';
+import { HiitTimerModal } from '@/components/HiitTimerModal';
 import { shouldWarnAboutSleep, SLEEP_WARNING_THRESHOLD_HOURS } from '@/lib/sleep';
 import { cancelCreatineReminders, scheduleCreatineReminders } from '@/lib/notifications';
 import {
@@ -112,6 +113,7 @@ export default function Home() {
   const [sleepHours, setSleepHours] = useState<number | null>(null);
   const [sleepInput, setSleepInput] = useState('');
   const [sleepAvg7d, setSleepAvg7d] = useState<number | null>(null);
+  const [hiitTimerOpen, setHiitTimerOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [
@@ -249,6 +251,12 @@ export default function Home() {
 
   async function handleDeleteCardio(id: number) {
     await deleteCardioLog(db, id);
+    load();
+  }
+
+  async function handleHiitFinish(totalMinutes: number) {
+    setHiitTimerOpen(false);
+    await addCardioLog(db, { date, type: 'intervalni', duration_minutes: totalMinutes });
     load();
   }
 
@@ -437,19 +445,25 @@ export default function Home() {
                   </TouchableOpacity>
                 ))}
               </View>
-              <View style={styles.cardioAddRow}>
-                <TextInput
-                  importantForAutofill="no"
-                  style={styles.cardioInput}
-                  placeholder="Minute"
-                  keyboardType="number-pad"
-                  value={cardioDuration}
-                  onChangeText={setCardioDuration}
-                />
-                <TouchableOpacity style={styles.waterBtn} onPress={handleAddCardio}>
-                  <Text style={styles.waterBtnText}>+ Dodaj</Text>
+              {cardioType === 'intervalni' ? (
+                <TouchableOpacity style={styles.waterBtn} onPress={() => setHiitTimerOpen(true)}>
+                  <Text style={styles.waterBtnText}>Pokreni HIIT tajmer (4x4)</Text>
                 </TouchableOpacity>
-              </View>
+              ) : (
+                <View style={styles.cardioAddRow}>
+                  <TextInput
+                    importantForAutofill="no"
+                    style={styles.cardioInput}
+                    placeholder="Minute"
+                    keyboardType="number-pad"
+                    value={cardioDuration}
+                    onChangeText={setCardioDuration}
+                  />
+                  <TouchableOpacity style={styles.waterBtn} onPress={handleAddCardio}>
+                    <Text style={styles.waterBtnText}>+ Dodaj</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </>
           )}
         </View>
@@ -667,6 +681,12 @@ export default function Home() {
           onClose={() => setProgressBoostVisible(false)}
         />
       )}
+
+      <HiitTimerModal
+        visible={hiitTimerOpen}
+        onFinish={handleHiitFinish}
+        onCancel={() => setHiitTimerOpen(false)}
+      />
     </SafeAreaView>
   );
 }
