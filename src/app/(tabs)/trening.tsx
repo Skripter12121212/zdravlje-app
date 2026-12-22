@@ -399,6 +399,11 @@ export default function Trening() {
                 </Text>
               </TouchableOpacity>
             )}
+            {hasCoreCircuit && !isToday && (
+              <View style={styles.coreCircuitPreview}>
+                <Text style={styles.coreCircuitPreviewText}>+ Trbušni krug (na kraju treninga)</Text>
+              </View>
+            )}
             {isToday && (
               <TouchableOpacity style={styles.addOutsideBtn} onPress={() => setPickerOpen(true)}>
                 <Text style={styles.addOutsideBtnText}>+ Dodaj vježbu izvan plana</Text>
@@ -631,6 +636,15 @@ const styles = StyleSheet.create({
   },
   coreCircuitBtnText: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
   coreCircuitBtnHint: { color: '#A15C1E', fontSize: 12, marginTop: 4 },
+  coreCircuitPreview: {
+    borderWidth: 1,
+    borderColor: '#E4C9A8',
+    borderStyle: 'dashed',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 10,
+  },
+  coreCircuitPreviewText: { color: '#A15C1E', fontWeight: '600', fontSize: 13 },
   modalTitle: { fontSize: 20, fontWeight: '800', padding: 20, color: '#1C2B23' },
   exerciseRow: { paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#EEF2F0' },
   exerciseName: { fontSize: 16, fontWeight: '700', color: '#1C2B23' },
