@@ -96,6 +96,13 @@ export interface Exercise {
   is_custom: 0 | 1;
   equipment: ExerciseEquipment;
   tracking_type: TrackingType;
+  /**
+   * Složena (višezglobna, npr. čučanj, potisak) vs izolacijska (jednozglobna, npr. bicepsni
+   * pregib) vježba — koristi se za preporuku RIR cilja (vidi rir.ts): na složenim vježbama se
+   * zbog tehnike/rizika ozljede ne ide do otkaza, dok se na izolacijskim zadnja serija može
+   * sigurno dovesti bliže otkazu.
+   */
+  is_compound: 0 | 1;
 }
 
 export interface WorkoutSession {

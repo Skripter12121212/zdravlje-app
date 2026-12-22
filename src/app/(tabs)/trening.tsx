@@ -33,6 +33,7 @@ import { hasExerciseDemo } from '@/lib/exerciseDemo';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { CoreCircuitModal } from '@/components/CoreCircuitModal';
 import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
+import { recommendedRirTarget } from '@/lib/rir';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import {
   DAY_TYPE_LABEL,
@@ -195,6 +196,9 @@ export default function Trening() {
   const targetSetsForSelected = selected
     ? getTargetSets(focusGroups.includes(selected.muscle_group))
     : 3;
+  const rirTargetForSelected = selected
+    ? recommendedRirTarget(selected, setsForSelected.length + 1, targetSetsForSelected)
+    : null;
 
   const exercisesDoneToday = Array.from(new Set(sessionSets.map((s) => s.exercise_id)))
     .map((id) => exercises.find((e) => e.id === id))
@@ -231,6 +235,9 @@ export default function Trening() {
                 : ''}
               {setsForSelected.length >= targetSetsForSelected ? ' ✓' : ''}
             </Text>
+            {rirTargetForSelected && (
+              <Text style={styles.suggestionSets}>Cilj RIR za sljedeću seriju: {rirTargetForSelected}</Text>
+            )}
             {suggestion.plateau && (
               <TouchableOpacity
                 style={styles.swapOnPlateauBtn}
