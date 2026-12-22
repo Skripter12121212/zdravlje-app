@@ -409,6 +409,22 @@ export async function getMealTotalsByDate(
   return result;
 }
 
+/** ID-evi vježbi koje su odrađivane (barem jedna serija) u zadanom rasponu datuma. */
+export async function getExerciseIdsTrainedInRange(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<number[]> {
+  const rows = await db.getAllAsync<{ exercise_id: number }>(
+    `SELECT DISTINCT s.exercise_id as exercise_id
+     FROM workout_sets s
+     JOIN workout_sessions ws ON ws.id = s.session_id
+     WHERE ws.date BETWEEN ? AND ?`,
+    [fromDate, toDate]
+  );
+  return rows.map((r) => r.exercise_id);
+}
+
 /** Broj odrađenih serija po mišićnoj skupini u zadanom rasponu datuma (za tjedni volumen tracker). */
 export async function getSetsByMuscleGroup(
   db: SQLiteDatabase,

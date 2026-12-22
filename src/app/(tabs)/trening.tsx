@@ -17,6 +17,7 @@ import {
   addCoreCircuitLog,
   addSet,
   getExerciseHistory,
+  getExerciseIdsTrainedInRange,
   getExercises,
   getLastUsedDates,
   getOrCreateSessionForDate,
@@ -30,6 +31,7 @@ import {
 } from '@/db/queries';
 import { addDays, dayLabelHr, dayOffsetInWeek, todayStr, weekStartStr } from '@/lib/date';
 import { volumeStatus, VOLUME_STATUS_LABEL, WEEKLY_VOLUME_MIN, WEEKLY_VOLUME_MAX } from '@/lib/volume';
+import { applyDeloadToSets, applyDeloadToWeight, PLATEAU_COUNT_THRESHOLD } from '@/lib/deload';
 import { openFormVideo } from '@/lib/exerciseVideo';
 import { hasExerciseDemo } from '@/lib/exerciseDemo';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
@@ -76,6 +78,8 @@ export default function Trening() {
   const [restSecondsLeft, setRestSecondsLeft] = useState<number | null>(null);
   const [restExerciseId, setRestExerciseId] = useState<number | null>(null);
   const [weeklySets, setWeeklySets] = useState<Record<string, number>>({});
+  const [deloadWeekStart, setDeloadWeekStart] = useState<string | null>(null);
+  const [deloadPromptVisible, setDeloadPromptVisible] = useState(false);
 
   useEffect(() => {
     if (restSecondsLeft === null || restSecondsLeft <= 0) return undefined;
@@ -125,7 +129,35 @@ export default function Trening() {
 
     const weekStart = weekStartStr(date);
     setWeeklySets(await getSetsByMuscleGroup(db, weekStart, addDays(weekStart, 6)));
+
+    const storedDeloadWeek = await getSetting(db, 'deload_week_start');
+    setDeloadWeekStart(storedDeloadWeek && storedDeloadWeek === weekStart ? storedDeloadWeek : null);
+
+    const decidedWeek = await getSetting(db, 'deload_decided_week');
+    if (decidedWeek !== weekStart) {
+      const trainedIds = await getExerciseIdsTrainedInRange(db, weekStart, addDays(weekStart, 6));
+      let plateauCount = 0;
+      for (const exId of trainedIds) {
+        const matchedEx = ex.find((e) => e.id === exId);
+        if (!matchedEx) continue;
+        const history = await getExerciseHistory(db, exId);
+        if (suggestNextSession(matchedEx, history).plateau) plateauCount++;
+      }
+      setDeloadPromptVisible(plateauCount >= PLATEAU_COUNT_THRESHOLD);
+    } else {
+      setDeloadPromptVisible(false);
+    }
   }, [db, date, isToday]);
+
+  async function handleDeloadDecision(accept: boolean) {
+    const weekStart = weekStartStr(date);
+    if (accept) {
+      await setSetting(db, 'deload_week_start', weekStart);
+      setDeloadWeekStart(weekStart);
+    }
+    await setSetting(db, 'deload_decided_week', weekStart);
+    setDeloadPromptVisible(false);
+  }
 
   async function handleCoreCircuitFinish(rating: number) {
     await addCoreCircuitLog(db, { date: todayStr(), tier: coreTier, rating });
@@ -210,12 +242,20 @@ export default function Trening() {
   const setsForSelected = selected
     ? sessionSets.filter((s) => s.exercise_id === selected.id)
     : [];
+  const isDeloadActive = deloadWeekStart !== null && deloadWeekStart === weekStartStr(date);
   const targetSetsForSelected = selected
-    ? getTargetSets(focusGroups.includes(selected.muscle_group))
+    ? (() => {
+        const base = getTargetSets(focusGroups.includes(selected.muscle_group));
+        return isDeloadActive ? applyDeloadToSets(base) : base;
+      })()
     : 3;
   const rirTargetForSelected = selected
     ? recommendedRirTarget(selected, setsForSelected.length + 1, targetSetsForSelected)
     : null;
+  const deloadWeightForSelected =
+    suggestion && isDeloadActive && suggestion.weight_kg > 0
+      ? applyDeloadToWeight(suggestion.weight_kg)
+      : null;
 
   const exercisesDoneToday = Array.from(new Set(sessionSets.map((s) => s.exercise_id)))
     .map((id) => exercises.find((e) => e.id === id))
@@ -240,11 +280,20 @@ export default function Trening() {
             <Text style={styles.suggestionTitle}>Prijedlog za danas</Text>
             <Text style={styles.suggestionValue}>
               {selected.increment_kg > 0
-                ? `${suggestion.weight_kg > 0 ? `${suggestion.weight_kg} kg` : 'Odaberi početnu kilažu'} · `
+                ? `${
+                    suggestion.weight_kg > 0
+                      ? `${deloadWeightForSelected ?? suggestion.weight_kg} kg`
+                      : 'Odaberi početnu kilažu'
+                  } · `
                 : ''}
               {suggestion.reps_target} {selected.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
             </Text>
             <Text style={styles.suggestionNote}>{suggestion.note}</Text>
+            {deloadWeightForSelected !== null && (
+              <Text style={styles.suggestionNote}>
+                Deload tjedan — opterećenje smanjeno ~10% za oporavak.
+              </Text>
+            )}
             <Text style={styles.suggestionSets}>
               Cilj: {targetSetsForSelected} radne serije
               {setsForSelected.length > 0
@@ -381,6 +430,33 @@ export default function Trening() {
             {dayType === 'odmor' && (
               <Text style={styles.empty}>Danas je planiran dan odmora.</Text>
             )}
+            {deloadPromptVisible && (
+              <View style={styles.deloadCard}>
+                <Text style={styles.deloadTitle}>
+                  Više vježbi je u zastoju odjednom — vrijeme za deload tjedan?
+                </Text>
+                <Text style={styles.deloadText}>
+                  Pola volumena i ~10% lakše opterećenje do kraja tjedna, radi oporavka. Normalan
+                  trening se nastavlja idući tjedan.
+                </Text>
+                <View style={styles.deloadRow}>
+                  <TouchableOpacity style={styles.deloadAcceptBtn} onPress={() => handleDeloadDecision(true)}>
+                    <Text style={styles.deloadAcceptBtnText}>Prihvati deload</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.deloadDismissBtn} onPress={() => handleDeloadDecision(false)}>
+                    <Text style={styles.deloadDismissBtnText}>Ne, nastavljam normalno</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+            {isDeloadActive && (
+              <View style={styles.deloadCard}>
+                <Text style={styles.deloadTitle}>Deload tjedan aktivan</Text>
+                <Text style={styles.deloadText}>
+                  Volumen i opterećenje su smanjeni do kraja tjedna radi oporavka.
+                </Text>
+              </View>
+            )}
             {dayType !== 'odmor' && (
               <View style={styles.volumeCard}>
                 <Text style={styles.volumeTitle}>
@@ -401,7 +477,8 @@ export default function Trening() {
         }
         renderItem={({ item }) => {
           const doneSets = sessionSets.filter((s) => s.exercise_id === item.id).length;
-          const targetSets = getTargetSets(focusGroups.includes(item.muscle_group));
+          const baseTargetSets = getTargetSets(focusGroups.includes(item.muscle_group));
+          const targetSets = isDeloadActive ? applyDeloadToSets(baseTargetSets) : baseTargetSets;
           return (
             <View style={styles.planRow}>
               <TouchableOpacity style={styles.planRowMain} onPress={() => { setSelected(item); setShowDemo(false); }}>
@@ -682,6 +759,19 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 10,
   },
+  deloadCard: {
+    backgroundColor: '#FBE4D2',
+    borderRadius: 10,
+    padding: 14,
+    marginTop: 10,
+  },
+  deloadTitle: { color: '#A15C1E', fontWeight: '800', fontSize: 14, marginBottom: 4 },
+  deloadText: { color: '#A15C1E', fontSize: 13 },
+  deloadRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  deloadAcceptBtn: { backgroundColor: '#2E7D5B', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
+  deloadAcceptBtnText: { color: '#fff', fontWeight: '700' },
+  deloadDismissBtn: { paddingVertical: 10, paddingHorizontal: 14 },
+  deloadDismissBtnText: { color: '#A15C1E', fontWeight: '700' },
   volumeCard: {
     backgroundColor: '#EAF4EF',
     borderRadius: 10,
