@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addCardioLog,
+  addSleepLog,
   addWater,
   deleteCardioLog,
   deleteMeal,
@@ -31,6 +32,8 @@ import {
   getProfile,
   getSetsForDate,
   getSetting,
+  getSleepAverageForRange,
+  getSleepForDate,
   getWaterForDate,
   logCreatineTaken,
   setSetting,
@@ -49,6 +52,7 @@ import {
   type Streak,
 } from '@/lib/motivation';
 import { ProgressBoostModal } from '@/components/ProgressBoostModal';
+import { shouldWarnAboutSleep, SLEEP_WARNING_THRESHOLD_HOURS } from '@/lib/sleep';
 import { cancelCreatineReminders, scheduleCreatineReminders } from '@/lib/notifications';
 import {
   DAY_TYPE_LABEL,
@@ -105,6 +109,9 @@ export default function Home() {
   const [cardioType, setCardioType] = useState<CardioType>('hodanje');
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [progressBoostVisible, setProgressBoostVisible] = useState(false);
+  const [sleepHours, setSleepHours] = useState<number | null>(null);
+  const [sleepInput, setSleepInput] = useState('');
+  const [sleepAvg7d, setSleepAvg7d] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const [
@@ -160,6 +167,14 @@ export default function Home() {
     setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     setCardioEntries(cardioToday);
     setWeekCardioMinutes(cardioWeekMinutes);
+
+    const [sleepToday, sleepAvg] = await Promise.all([
+      getSleepForDate(db, date),
+      getSleepAverageForRange(db, addDays(date, -6), date),
+    ]);
+    setSleepHours(sleepToday);
+    setSleepInput(sleepToday !== null ? String(sleepToday) : '');
+    setSleepAvg7d(sleepAvg);
 
     const isTodayLoad = date === todayStr();
     if (minutesRaw) {
@@ -235,6 +250,15 @@ export default function Home() {
   async function handleDeleteCardio(id: number) {
     await deleteCardioLog(db, id);
     load();
+  }
+
+  async function handleSaveSleep() {
+    const hours = parseFloat(sleepInput.replace(',', '.'));
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24) return;
+    await addSleepLog(db, date, hours);
+    setSleepHours(hours);
+    const avg = await getSleepAverageForRange(db, addDays(date, -6), date);
+    setSleepAvg7d(avg);
   }
 
   async function handleScanCreatine() {
@@ -427,6 +451,40 @@ export default function Home() {
                 </TouchableOpacity>
               </View>
             </>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Ionicons name="moon" size={18} color="#5C6BC0" />
+            <Text style={styles.cardTitle}>San</Text>
+          </View>
+          {isToday ? (
+            <View style={styles.cardioAddRow}>
+              <TextInput
+                importantForAutofill="no"
+                style={styles.cardioInput}
+                placeholder="Sati"
+                keyboardType="decimal-pad"
+                value={sleepInput}
+                onChangeText={setSleepInput}
+              />
+              <TouchableOpacity style={styles.waterBtn} onPress={handleSaveSleep}>
+                <Text style={styles.waterBtnText}>Spremi</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Text style={styles.cardValue}>{sleepHours !== null ? `${sleepHours} h` : '—'}</Text>
+          )}
+          {sleepAvg7d !== null && (
+            <Text style={styles.emptyText}>Prosjek zadnjih 7 dana: {sleepAvg7d.toFixed(1)} h</Text>
+          )}
+          {shouldWarnAboutSleep(sleepAvg7d, profile.goal !== 'misicna_masa') && (
+            <Text style={styles.sleepWarning}>
+              Tvoj prosjek sna je ispod {SLEEP_WARNING_THRESHOLD_HOURS}h dok si u deficitu kalorija —
+              to mjerljivo usporava oporavak i može povećati gubitak mišića umjesto masti. Pokušaj
+              dodati bar pola sata sna ovaj tjedan.
+            </Text>
           )}
         </View>
 
@@ -709,6 +767,15 @@ const styles = StyleSheet.create({
   cardioTypeChipText: { color: '#7A8B82', fontSize: 12, fontWeight: '600' },
   cardioTypeChipTextActive: { color: '#E07A3F' },
   cardioAddRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sleepWarning: {
+    backgroundColor: '#FBE4D2',
+    color: '#A15C1E',
+    fontSize: 12,
+    lineHeight: 17,
+    padding: 10,
+    borderRadius: 8,
+    marginTop: 2,
+  },
   cardioInput: {
     borderWidth: 1,
     borderColor: '#D7E0DB',

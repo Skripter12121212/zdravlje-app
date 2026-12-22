@@ -409,6 +409,32 @@ export async function getMealTotalsByDate(
   return result;
 }
 
+// ---- San ----
+
+export async function addSleepLog(db: SQLiteDatabase, date: string, hours: number): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO sleep_logs (date, hours, created_at) VALUES (?, ?, ?) ON CONFLICT(date) DO UPDATE SET hours = excluded.hours',
+    [date, hours, nowIso()]
+  );
+}
+
+export async function getSleepForDate(db: SQLiteDatabase, date: string): Promise<number | null> {
+  const row = await db.getFirstAsync<{ hours: number }>('SELECT hours FROM sleep_logs WHERE date = ?', [date]);
+  return row?.hours ?? null;
+}
+
+export async function getSleepAverageForRange(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<number | null> {
+  const row = await db.getFirstAsync<{ avg: number | null }>(
+    'SELECT AVG(hours) as avg FROM sleep_logs WHERE date BETWEEN ? AND ?',
+    [fromDate, toDate]
+  );
+  return row?.avg ?? null;
+}
+
 /** ID-evi vježbi koje su odrađivane (barem jedna serija) u zadanom rasponu datuma. */
 export async function getExerciseIdsTrainedInRange(
   db: SQLiteDatabase,
