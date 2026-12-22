@@ -40,7 +40,8 @@ import {
   unlogCreatine,
 } from '@/db/queries';
 import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
-import { cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
+import { calculateTargets, cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
+import { DEFICIT_WEEKS_BEFORE_BREAK, weeksInDeficit } from '@/lib/dietBreak';
 import { recommendedCreatineDoseG } from '@/lib/creatine';
 import { addDays, daysBetween, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
 import {
@@ -115,6 +116,9 @@ export default function Home() {
   const [sleepInput, setSleepInput] = useState('');
   const [sleepAvg7d, setSleepAvg7d] = useState<number | null>(null);
   const [hiitTimerOpen, setHiitTimerOpen] = useState(false);
+  const [dietBreakPromptVisible, setDietBreakPromptVisible] = useState(false);
+  const [dietBreakActive, setDietBreakActive] = useState(false);
+  const [maintenanceKcal, setMaintenanceKcal] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const [
@@ -178,6 +182,61 @@ export default function Home() {
     setSleepHours(sleepToday);
     setSleepInput(sleepToday !== null ? String(sleepToday) : '');
     setSleepAvg7d(sleepAvg);
+
+    if (date === todayStr() && p) {
+      const isDeficitGoal = p.goal !== 'misicna_masa';
+      let deficitStart = await getSetting(db, 'deficit_start_date');
+      if (isDeficitGoal && !deficitStart) {
+        deficitStart = todayStr();
+        await setSetting(db, 'deficit_start_date', deficitStart);
+      } else if (!isDeficitGoal && deficitStart) {
+        await setSetting(db, 'deficit_start_date', '');
+        deficitStart = null;
+      }
+
+      const weekStart = addDays(date, -dayOffsetInWeek(date));
+      let dietBreakWeekStart = await getSetting(db, 'diet_break_week_start');
+      if (dietBreakWeekStart && dietBreakWeekStart < weekStart) {
+        // Tjedan diet breaka je prošao — resetiraj brojač tjedana u deficitu od sljedećeg tjedna.
+        const resetDate = addDays(dietBreakWeekStart, 7);
+        await setSetting(db, 'deficit_start_date', resetDate);
+        deficitStart = resetDate;
+        await setSetting(db, 'diet_break_week_start', '');
+        await setSetting(db, 'diet_break_decided_week', '');
+        dietBreakWeekStart = '';
+      }
+
+      const isDietBreakActive = !!dietBreakWeekStart && dietBreakWeekStart === weekStart;
+      setDietBreakActive(isDietBreakActive);
+
+      if (isDietBreakActive) {
+        const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+        const calc = calculateTargets({
+          age: p.age,
+          height_cm: p.height_cm,
+          weight_kg: p.weight_kg,
+          sex: p.sex,
+          goal: p.goal,
+          days_per_week: p.days_per_week,
+          daily_activity_level: p.daily_activity_level,
+          target_weight_kg: null,
+          target_date: null,
+          metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
+        });
+        setMaintenanceKcal(calc.tdee);
+      }
+
+      const dietBreakDecidedWeek = await getSetting(db, 'diet_break_decided_week');
+      if (isDeficitGoal && !isDietBreakActive && dietBreakDecidedWeek !== weekStart) {
+        const weeks = weeksInDeficit(deficitStart, todayStr());
+        setDietBreakPromptVisible(weeks >= DEFICIT_WEEKS_BEFORE_BREAK);
+      } else {
+        setDietBreakPromptVisible(false);
+      }
+    } else {
+      setDietBreakActive(false);
+      setDietBreakPromptVisible(false);
+    }
 
     const isTodayLoad = date === todayStr();
     if (minutesRaw) {
@@ -255,6 +314,15 @@ export default function Home() {
     load();
   }
 
+  async function handleDietBreakDecision(accept: boolean) {
+    const weekStart = addDays(date, -dayOffsetInWeek(date));
+    if (accept) {
+      await setSetting(db, 'diet_break_week_start', weekStart);
+    }
+    await setSetting(db, 'diet_break_decided_week', weekStart);
+    load();
+  }
+
   async function handleHiitFinish(totalMinutes: number) {
     setHiitTimerOpen(false);
     await addCardioLog(db, { date, type: 'intervalni', duration_minutes: totalMinutes });
@@ -315,6 +383,9 @@ export default function Home() {
 
   if (!profile) return null;
 
+  const effectiveCalorieTarget =
+    dietBreakActive && maintenanceKcal !== null ? maintenanceKcal : profile.calorie_target;
+
   const exerciseMinutesToday =
     (trainingMinutes ?? 0) + cardioEntries.reduce((sum, c) => sum + c.duration_minutes, 0);
   const waterGoal = waterGoalMl(profile.weight_kg, creatineEnabled, exerciseMinutesToday);
@@ -369,10 +440,42 @@ export default function Home() {
             <Text style={styles.cardTitle}>Kalorije</Text>
           </View>
           <Text style={styles.cardValue}>
-            {Math.round(totals.calories)} / {profile.calorie_target} kcal
+            {Math.round(totals.calories)} / {effectiveCalorieTarget} kcal
           </Text>
-          <ProgressBar progress={totals.calories / profile.calorie_target} color="#2E7D5B" />
+          <ProgressBar progress={totals.calories / effectiveCalorieTarget} color="#2E7D5B" />
+          {dietBreakActive && (
+            <Text style={styles.emptyText}>
+              Diet break tjedan — cilj je privremeno na održavanju ({effectiveCalorieTarget} kcal)
+              umjesto deficita.
+            </Text>
+          )}
         </View>
+
+        {dietBreakPromptVisible && (
+          <View style={styles.dietBreakCard}>
+            <Text style={styles.dietBreakTitle}>
+              Već {DEFICIT_WEEKS_BEFORE_BREAK}+ tjedana u deficitu — vrijeme za diet break tjedan?
+            </Text>
+            <Text style={styles.dietBreakText}>
+              Tjedan na održavanju (bez deficita) za psihološki i metabolički predah. Nakon tjedna
+              se automatski vraćaš na deficit.
+            </Text>
+            <View style={styles.dietBreakRow}>
+              <TouchableOpacity
+                style={styles.dietBreakAcceptBtn}
+                onPress={() => handleDietBreakDecision(true)}
+              >
+                <Text style={styles.dietBreakAcceptBtnText}>Prihvati diet break</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dietBreakDismissBtn}
+                onPress={() => handleDietBreakDecision(false)}
+              >
+                <Text style={styles.dietBreakDismissBtnText}>Ne, nastavljam deficit</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -798,6 +901,14 @@ const styles = StyleSheet.create({
   cardioTypeChipText: { color: '#7A8B82', fontSize: 12, fontWeight: '600' },
   cardioTypeChipTextActive: { color: '#E07A3F' },
   cardioAddRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dietBreakCard: { backgroundColor: '#FBE4D2', borderRadius: 14, padding: 16, gap: 8 },
+  dietBreakTitle: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
+  dietBreakText: { color: '#A15C1E', fontSize: 13 },
+  dietBreakRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  dietBreakAcceptBtn: { backgroundColor: '#2E7D5B', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
+  dietBreakAcceptBtnText: { color: '#fff', fontWeight: '700' },
+  dietBreakDismissBtn: { paddingVertical: 10, paddingHorizontal: 14 },
+  dietBreakDismissBtnText: { color: '#A15C1E', fontWeight: '700' },
   sleepWarning: {
     backgroundColor: '#FBE4D2',
     color: '#A15C1E',
