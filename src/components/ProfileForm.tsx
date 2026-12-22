@@ -31,6 +31,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
     initial?.target_weight_kg ? String(initial.target_weight_kg) : ''
   );
   const [targetDate, setTargetDate] = useState(initial?.target_date ?? '');
+  const [ifThenPlan, setIfThenPlan] = useState(initial?.if_then_plan ?? '');
 
   const parsedAge = parseInt(age, 10);
   const parsedHeight = parseFloat(height);
@@ -90,6 +91,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
       daily_activity_level: dailyActivityLevel,
       target_weight_kg: hasTarget ? parsedTargetWeight : null,
       target_date: hasTarget ? targetDate : null,
+      if_then_plan: ifThenPlan.trim() === '' ? null : ifThenPlan.trim(),
       calorie_target: preview.calorie_target,
       protein_target_g: preview.protein_target_g,
     });
@@ -196,6 +198,22 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
         )}
       </Field>
 
+      <Field label='"Ako-onda" plan za prepreke — opcionalno, ali korisno'>
+        <TextInput
+          importantForAutofill="no"
+          style={[styles.input, styles.multiline]}
+          value={ifThenPlan}
+          onChangeText={setIfThenPlan}
+          placeholder='npr. "Ako nemam vremena za trening, radim 15-min verziju umjesto da preskočim."'
+          multiline
+          numberOfLines={3}
+        />
+        <Text style={styles.fieldHint}>
+          Konkretan plan za najčešću prepreku pomaže dugoročno više od same motivacije — prikazat
+          će ti se kad sustav primijeti da popuštaš.
+        </Text>
+      </Field>
+
       {preview && (
         <View style={styles.previewBox}>
           <Text style={styles.previewTitle}>Izračunati dnevni ciljevi</Text>
@@ -284,6 +302,7 @@ const styles = StyleSheet.create({
     color: '#1C2B23',
     backgroundColor: '#fff',
   },
+  multiline: { minHeight: 70, textAlignVertical: 'top' },
   segmented: { flexDirection: 'row', gap: 8 },
   segment: {
     flex: 1,

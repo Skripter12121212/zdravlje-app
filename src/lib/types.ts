@@ -27,6 +27,13 @@ export interface Profile {
   daily_activity_level: DailyActivityLevel;
   target_weight_kg: number | null;
   target_date: string | null;
+  /**
+   * "Ako-onda" plan za prepreke (implementation intentions) — npr. "Ako nemam vremena, radim
+   * 15-min verziju treninga". Dokazano umjereno-velik efekt na dugoročno održavanje navike
+   * (jači od čistih motivacijskih poruka); prikazuje se korisniku kad sustav detektira
+   * popuštanje (vidi isSlipping u motivation.ts).
+   */
+  if_then_plan: string | null;
   calorie_target: number;
   protein_target_g: number;
   created_at: string;

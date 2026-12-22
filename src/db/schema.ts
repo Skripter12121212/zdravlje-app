@@ -285,6 +285,9 @@ async function migrateProfileTable(db: SQLiteDatabase): Promise<void> {
   if (!names.has('daily_activity_level')) {
     await db.execAsync("ALTER TABLE profile ADD COLUMN daily_activity_level TEXT NOT NULL DEFAULT 'sjedeci'");
   }
+  if (!names.has('if_then_plan')) {
+    await db.execAsync('ALTER TABLE profile ADD COLUMN if_then_plan TEXT');
+  }
 }
 
 /** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */

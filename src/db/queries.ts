@@ -27,7 +27,7 @@ export async function saveProfile(
   const existing = await getProfile(db);
   if (existing) {
     await db.runAsync(
-      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, daily_activity_level=?, target_weight_kg=?, target_date=?, calorie_target=?, protein_target_g=?, updated_at=? WHERE id=1`,
+      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, daily_activity_level=?, target_weight_kg=?, target_date=?, if_then_plan=?, calorie_target=?, protein_target_g=?, updated_at=? WHERE id=1`,
       [
         data.age,
         data.height_cm,
@@ -39,6 +39,7 @@ export async function saveProfile(
         data.daily_activity_level,
         data.target_weight_kg,
         data.target_date,
+        data.if_then_plan,
         data.calorie_target,
         data.protein_target_g,
         now,
@@ -46,8 +47,8 @@ export async function saveProfile(
     );
   } else {
     await db.runAsync(
-      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, daily_activity_level, target_weight_kg, target_date, calorie_target, protein_target_g, created_at, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, daily_activity_level, target_weight_kg, target_date, if_then_plan, calorie_target, protein_target_g, created_at, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.age,
         data.height_cm,
@@ -59,6 +60,7 @@ export async function saveProfile(
         data.daily_activity_level,
         data.target_weight_kg,
         data.target_date,
+        data.if_then_plan,
         data.calorie_target,
         data.protein_target_g,
         now,

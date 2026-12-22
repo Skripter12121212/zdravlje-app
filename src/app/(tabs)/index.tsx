@@ -663,6 +663,7 @@ export default function Home() {
           firstCheckIn={checkIns[0]}
           latestCheckIn={checkIns[checkIns.length - 1]}
           quote={pickProgressQuote()}
+          ifThenPlan={profile.if_then_plan}
           onClose={() => setProgressBoostVisible(false)}
         />
       )}

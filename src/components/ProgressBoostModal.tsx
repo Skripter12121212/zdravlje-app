@@ -8,15 +8,18 @@ interface Props {
   firstCheckIn: CheckIn;
   latestCheckIn: CheckIn;
   quote: string;
+  ifThenPlan: string | null;
   onClose: () => void;
 }
 
 /**
  * Prikazuje se kad je prepoznato "popuštanje" (vidi lib/motivation.ts) — podsjeća korisnika,
  * usporedbom prve i zadnje fotografije, koliko je već napravio/la, umjesto da samo ispisuje
- * brojke. Nema AI poziva — radi odmah i offline.
+ * brojke. Ako je korisnik ranije upisao svoj "ako-onda" plan za prepreke (implementation
+ * intentions — dokazano jači efekt na dugoročnu adherenciju od čiste motivacije), prikazuje se
+ * upravo sad, kad je najkorisniji. Nema AI poziva — radi odmah i offline.
  */
-export function ProgressBoostModal({ visible, firstCheckIn, latestCheckIn, quote, onClose }: Props) {
+export function ProgressBoostModal({ visible, firstCheckIn, latestCheckIn, quote, ifThenPlan, onClose }: Props) {
   const weightDelta = Math.round((latestCheckIn.weight_kg - firstCheckIn.weight_kg) * 10) / 10;
   const isSameCheckIn = firstCheckIn.id === latestCheckIn.id;
 
@@ -56,6 +59,13 @@ export function ProgressBoostModal({ visible, firstCheckIn, latestCheckIn, quote
 
           <Text style={styles.quote}>{quote}</Text>
 
+          {ifThenPlan && (
+            <View style={styles.planBox}>
+              <Text style={styles.planLabel}>Tvoj plan za baš ovakav trenutak:</Text>
+              <Text style={styles.planText}>{ifThenPlan}</Text>
+            </View>
+          )}
+
           <TouchableOpacity style={styles.btn} onPress={onClose}>
             <Text style={styles.btnText}>Nastavljam dalje</Text>
           </TouchableOpacity>
@@ -76,6 +86,9 @@ const styles = StyleSheet.create({
   noPhoto: { backgroundColor: '#2F4237' },
   weightText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   quote: { color: '#D7E6DC', fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  planBox: { backgroundColor: '#2F4237', borderRadius: 12, padding: 14 },
+  planLabel: { color: '#A6C9B5', fontSize: 12, fontWeight: '700', marginBottom: 4 },
+  planText: { color: '#fff', fontSize: 14, lineHeight: 20 },
   btn: {
     backgroundColor: '#2E7D5B',
     borderRadius: 12,
