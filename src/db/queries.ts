@@ -409,6 +409,26 @@ export async function getMealTotalsByDate(
   return result;
 }
 
+/** Broj odrađenih serija po mišićnoj skupini u zadanom rasponu datuma (za tjedni volumen tracker). */
+export async function getSetsByMuscleGroup(
+  db: SQLiteDatabase,
+  fromDate: string,
+  toDate: string
+): Promise<Record<string, number>> {
+  const rows = await db.getAllAsync<{ muscle_group: string; count: number }>(
+    `SELECT e.muscle_group as muscle_group, COUNT(*) as count
+     FROM workout_sets s
+     JOIN workout_sessions ws ON ws.id = s.session_id
+     JOIN exercises e ON e.id = s.exercise_id
+     WHERE ws.date BETWEEN ? AND ?
+     GROUP BY e.muscle_group`,
+    [fromDate, toDate]
+  );
+  const result: Record<string, number> = {};
+  for (const r of rows) result[r.muscle_group] = r.count;
+  return result;
+}
+
 // ---- Trbušni krug (core circuit) ----
 
 export async function addCoreCircuitLog(

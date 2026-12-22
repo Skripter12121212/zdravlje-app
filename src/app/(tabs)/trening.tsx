@@ -22,12 +22,14 @@ import {
   getOrCreateSessionForDate,
   getProfile,
   getRecentCoreCircuitLogs,
+  getSetsByMuscleGroup,
   getSetting,
   getSetsForDate,
   getSetsForSession,
   setSetting,
 } from '@/db/queries';
-import { addDays, dayLabelHr, dayOffsetInWeek, todayStr } from '@/lib/date';
+import { addDays, dayLabelHr, dayOffsetInWeek, todayStr, weekStartStr } from '@/lib/date';
+import { volumeStatus, VOLUME_STATUS_LABEL, WEEKLY_VOLUME_MIN, WEEKLY_VOLUME_MAX } from '@/lib/volume';
 import { openFormVideo } from '@/lib/exerciseVideo';
 import { hasExerciseDemo } from '@/lib/exerciseDemo';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
@@ -73,6 +75,7 @@ export default function Trening() {
   const [coreCircuitOpen, setCoreCircuitOpen] = useState(false);
   const [restSecondsLeft, setRestSecondsLeft] = useState<number | null>(null);
   const [restExerciseId, setRestExerciseId] = useState<number | null>(null);
+  const [weeklySets, setWeeklySets] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (restSecondsLeft === null || restSecondsLeft <= 0) return undefined;
@@ -119,6 +122,9 @@ export default function Trening() {
     const recentCoreLogs = await getRecentCoreCircuitLogs(db, 2);
     setCoreTier(nextCoreCircuitTier(recentCoreLogs));
     setCoreDoneToday(recentCoreLogs[0]?.date === date);
+
+    const weekStart = weekStartStr(date);
+    setWeeklySets(await getSetsByMuscleGroup(db, weekStart, addDays(weekStart, 6)));
   }, [db, date, isToday]);
 
   async function handleCoreCircuitFinish(rating: number) {
@@ -374,6 +380,22 @@ export default function Trening() {
             )}
             {dayType === 'odmor' && (
               <Text style={styles.empty}>Danas je planiran dan odmora.</Text>
+            )}
+            {dayType !== 'odmor' && (
+              <View style={styles.volumeCard}>
+                <Text style={styles.volumeTitle}>
+                  Tjedni volumen ({WEEKLY_VOLUME_MIN}-{WEEKLY_VOLUME_MAX} serija je optimalna zona)
+                </Text>
+                {Array.from(new Set(assigned.map((e) => e.muscle_group))).map((group) => {
+                  const sets = weeklySets[group] ?? 0;
+                  const status = volumeStatus(sets);
+                  return (
+                    <Text key={group} style={styles.volumeRow}>
+                      {group}: {sets} serija — {VOLUME_STATUS_LABEL[status]}
+                    </Text>
+                  );
+                })}
+              </View>
             )}
           </View>
         }
@@ -660,6 +682,14 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 10,
   },
+  volumeCard: {
+    backgroundColor: '#EAF4EF',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 10,
+  },
+  volumeTitle: { color: '#1C2B23', fontWeight: '800', fontSize: 13, marginBottom: 6 },
+  volumeRow: { color: '#4F6A5C', fontSize: 13, marginTop: 2 },
   restBar: {
     marginTop: 12,
     backgroundColor: '#EAF4EF',
