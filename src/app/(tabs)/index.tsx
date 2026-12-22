@@ -54,6 +54,7 @@ import {
 import { ProgressBoostModal } from '@/components/ProgressBoostModal';
 import { HiitTimerModal } from '@/components/HiitTimerModal';
 import { shouldWarnAboutSleep, SLEEP_WARNING_THRESHOLD_HOURS } from '@/lib/sleep';
+import { proteinTargetPerMeal } from '@/lib/proteinDistribution';
 import { cancelCreatineReminders, scheduleCreatineReminders } from '@/lib/notifications';
 import {
   DAY_TYPE_LABEL,
@@ -560,9 +561,16 @@ export default function Home() {
 
           {MAIN_MEAL_TYPES.map((type) => {
             const entries = meals.filter((m) => m.type === type);
+            const proteinSoFar = entries.reduce((sum, m) => sum + m.protein_g, 0);
+            const proteinTarget = proteinTargetPerMeal(profile.protein_target_g, MAIN_MEAL_TYPES.length);
             return (
               <View key={type} style={styles.mealSlot}>
-                <Text style={styles.mealSlotLabel}>{MEAL_TYPE_LABEL[type]}</Text>
+                <View style={styles.mealSlotHeader}>
+                  <Text style={styles.mealSlotLabel}>{MEAL_TYPE_LABEL[type]}</Text>
+                  <Text style={styles.mealSlotProteinHint}>
+                    {Math.round(proteinSoFar)}/{proteinTarget} g proteina
+                  </Text>
+                </View>
                 {entries.length === 0 ? (
                   <Text style={styles.emptyText}>Nije uneseno.</Text>
                 ) : (
@@ -755,7 +763,9 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     gap: 6,
   },
+  mealSlotHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealSlotLabel: { fontSize: 13, fontWeight: '700', color: '#1C2B23' },
+  mealSlotProteinHint: { fontSize: 12, color: '#3B6FB6', fontWeight: '600' },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
