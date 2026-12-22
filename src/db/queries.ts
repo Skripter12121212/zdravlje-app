@@ -409,6 +409,31 @@ export async function getMealTotalsByDate(
   return result;
 }
 
+// ---- Trbušni krug (core circuit) ----
+
+export async function addCoreCircuitLog(
+  db: SQLiteDatabase,
+  log: { date: string; tier: number; rating: number }
+): Promise<void> {
+  await db.runAsync('INSERT INTO core_circuit_logs (date, tier, rating, created_at) VALUES (?, ?, ?, ?)', [
+    log.date,
+    log.tier,
+    log.rating,
+    nowIso(),
+  ]);
+}
+
+/** Zadnje ocjene (najnovija prva) — koristi se za određivanje razine za sljedeći krug. */
+export async function getRecentCoreCircuitLogs(
+  db: SQLiteDatabase,
+  limit = 2
+): Promise<{ date: string; tier: number; rating: number }[]> {
+  return db.getAllAsync<{ date: string; tier: number; rating: number }>(
+    'SELECT date, tier, rating FROM core_circuit_logs ORDER BY date DESC, id DESC LIMIT ?',
+    [limit]
+  );
+}
+
 // ---- Aktivnost / motivacija ----
 
 /** Datumi u zadnjih `days` dana kada je korisnik nešto unio (obrok, vodu, trening ili kreatin). */
@@ -419,6 +444,7 @@ export async function getActivityDates(db: SQLiteDatabase, days: number): Promis
        UNION SELECT date FROM water_logs
        UNION SELECT date FROM workout_sessions
        UNION SELECT date FROM creatine_logs
+       UNION SELECT date FROM core_circuit_logs
      )
      ORDER BY date DESC
      LIMIT ?`,
@@ -458,10 +484,14 @@ export async function getWeeklyStats(
       [fromDate, toDate, waterGoalMl]
     ),
     db.getFirstAsync<{ days: number }>(
-      `SELECT COUNT(DISTINCT ws.date) as days FROM workout_sessions ws
-       JOIN workout_sets s ON s.session_id = ws.id
-       WHERE ws.date BETWEEN ? AND ?`,
-      [fromDate, toDate]
+      `SELECT COUNT(DISTINCT date) as days FROM (
+         SELECT ws.date as date FROM workout_sessions ws
+         JOIN workout_sets s ON s.session_id = ws.id
+         WHERE ws.date BETWEEN ? AND ?
+         UNION
+         SELECT date FROM core_circuit_logs WHERE date BETWEEN ? AND ?
+       )`,
+      [fromDate, toDate, fromDate, toDate]
     ),
     getCardioMinutesForRange(db, fromDate, toDate),
   ]);
@@ -499,10 +529,12 @@ export async function getDailySummaries(
       [fromDate, toDate]
     ),
     db.getAllAsync<{ date: string }>(
-      `SELECT DISTINCT ws.date as date FROM workout_sessions ws
+      `SELECT ws.date as date FROM workout_sessions ws
        JOIN workout_sets s ON s.session_id = ws.id
-       WHERE ws.date BETWEEN ? AND ?`,
-      [fromDate, toDate]
+       WHERE ws.date BETWEEN ? AND ?
+       UNION
+       SELECT date FROM core_circuit_logs WHERE date BETWEEN ? AND ?`,
+      [fromDate, toDate, fromDate, toDate]
     ),
   ]);
 

@@ -226,6 +226,14 @@ export const EXERCISE_DEMO_IMAGES: Record<string, [ImageSourcePropType, ImageSou
     require('../../assets/exercise-demo/Standing_Calf_Raises/0.jpg'),
     require('../../assets/exercise-demo/Standing_Calf_Raises/1.jpg'),
   ],
+  'Mrtvi kukac': [
+    require('../../assets/exercise-demo/Dead_Bug/0.jpg'),
+    require('../../assets/exercise-demo/Dead_Bug/1.jpg'),
+  ],
+  'Obrnuti trbušnjak': [
+    require('../../assets/exercise-demo/Reverse_Crunch/0.jpg'),
+    require('../../assets/exercise-demo/Reverse_Crunch/1.jpg'),
+  ],
 };
 
 export function hasExerciseDemo(exerciseName: string): boolean {

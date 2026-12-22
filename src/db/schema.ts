@@ -201,6 +201,15 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_cardio_logs_date ON cardio_logs(date);
+
+    CREATE TABLE IF NOT EXISTS core_circuit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      tier INTEGER NOT NULL,
+      rating INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_core_circuit_logs_date ON core_circuit_logs(date);
   `);
 
   await migrateExercisesTable(db);

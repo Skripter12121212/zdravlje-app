@@ -14,12 +14,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  addCoreCircuitLog,
   addSet,
   getExerciseHistory,
   getExercises,
   getLastUsedDates,
   getOrCreateSessionForDate,
   getProfile,
+  getRecentCoreCircuitLogs,
   getSetting,
   getSetsForDate,
   getSetsForSession,
@@ -29,6 +31,8 @@ import { addDays, dayLabelHr, dayOffsetInWeek, todayStr } from '@/lib/date';
 import { openFormVideo } from '@/lib/exerciseVideo';
 import { hasExerciseDemo } from '@/lib/exerciseDemo';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
+import { CoreCircuitModal } from '@/components/CoreCircuitModal';
+import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import {
   DAY_TYPE_LABEL,
@@ -62,6 +66,9 @@ export default function Trening() {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessionSets, setSessionSets] = useState<WorkoutSet[]>([]);
+  const [coreTier, setCoreTier] = useState(1);
+  const [coreDoneToday, setCoreDoneToday] = useState(false);
+  const [coreCircuitOpen, setCoreCircuitOpen] = useState(false);
 
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
@@ -98,7 +105,17 @@ export default function Trening() {
       setSessionId(null);
       setSessionSets(await getSetsForDate(db, date));
     }
+
+    const recentCoreLogs = await getRecentCoreCircuitLogs(db, 2);
+    setCoreTier(nextCoreCircuitTier(recentCoreLogs));
+    setCoreDoneToday(recentCoreLogs[0]?.date === date);
   }, [db, date, isToday]);
+
+  async function handleCoreCircuitFinish(rating: number) {
+    await addCoreCircuitLog(db, { date: todayStr(), tier: coreTier, rating });
+    setCoreCircuitOpen(false);
+    load();
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -182,6 +199,8 @@ export default function Trening() {
   const exercisesDoneToday = Array.from(new Set(sessionSets.map((s) => s.exercise_id)))
     .map((id) => exercises.find((e) => e.id === id))
     .filter((e): e is Exercise => !!e);
+
+  const hasCoreCircuit = (dayType === 'noge' || dayType === 'cijelo_tijelo') && trainingMinutes !== 0;
 
   if (selected) {
     return (
@@ -368,6 +387,18 @@ export default function Trening() {
                   </Text>
                 </TouchableOpacity>
               ))}
+            {hasCoreCircuit && isToday && (
+              <TouchableOpacity style={styles.coreCircuitBtn} onPress={() => setCoreCircuitOpen(true)}>
+                <Text style={styles.coreCircuitBtnText}>
+                  {coreDoneToday
+                    ? `Trbušni krug odrađen danas (razina ${coreTier}) ✓ — ponovi`
+                    : `Trbušni krug — razina ${coreTier}`}
+                </Text>
+                <Text style={styles.coreCircuitBtnHint}>
+                  Trbuh se radi na kraju treninga, odvojeno — pritisni za tajmer.
+                </Text>
+              </TouchableOpacity>
+            )}
             {isToday && (
               <TouchableOpacity style={styles.addOutsideBtn} onPress={() => setPickerOpen(true)}>
                 <Text style={styles.addOutsideBtnText}>+ Dodaj vježbu izvan plana</Text>
@@ -477,6 +508,13 @@ export default function Trening() {
           </TouchableOpacity>
         </SafeAreaView>
       </Modal>
+
+      <CoreCircuitModal
+        visible={coreCircuitOpen}
+        tierDef={getCoreCircuitTier(coreTier)}
+        onFinish={handleCoreCircuitFinish}
+        onCancel={() => setCoreCircuitOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -585,6 +623,14 @@ const styles = StyleSheet.create({
   doneRowMeta: { color: '#7A8B82' },
   addOutsideBtn: { paddingVertical: 14, alignItems: 'center' },
   addOutsideBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  coreCircuitBtn: {
+    backgroundColor: '#FBE4D2',
+    borderRadius: 10,
+    padding: 14,
+    marginTop: 10,
+  },
+  coreCircuitBtnText: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
+  coreCircuitBtnHint: { color: '#A15C1E', fontSize: 12, marginTop: 4 },
   modalTitle: { fontSize: 20, fontWeight: '800', padding: 20, color: '#1C2B23' },
   exerciseRow: { paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#EEF2F0' },
   exerciseName: { fontSize: 16, fontWeight: '700', color: '#1C2B23' },

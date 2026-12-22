@@ -10,25 +10,19 @@ export const DAY_TYPE_LABEL: Record<DayType, string> = {
   odmor: 'Dan odmora',
 };
 
+// Trbuh namjerno NIJE ovdje — otkad postoji "Trbušni krug" (vidi coreCircuit.ts), trbušne vježbe
+// se rade kao zaseban blok na KRAJU treninga (nakon glavnih dizanja), ne miješaju se u redoviti
+// raspored po mišićnim skupinama. Vidi trening.tsx za uvjet kada se krug prikazuje (dani s nogama
+// ili cijelim tijelom).
 const MUSCLE_GROUPS_BY_TYPE: Record<Exclude<DayType, 'odmor'>, string[]> = {
   guraj: ['Prsa', 'Ramena', 'Triceps'],
   vuci: ['Leđa', 'Biceps'],
-  noge: ['Noge', 'Guzica', 'Trbuh', 'Listovi'],
-  cijelo_tijelo: ['Prsa', 'Noge', 'Leđa', 'Ramena', 'Trbuh'],
+  noge: ['Noge', 'Guzica', 'Listovi'],
+  cijelo_tijelo: ['Prsa', 'Noge', 'Leđa', 'Ramena'],
 };
 
 /** Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga (može više odjednom). */
-export const FOCUS_GROUPS = [
-  'Guzica',
-  'Biceps',
-  'Triceps',
-  'Ramena',
-  'Leđa',
-  'Noge',
-  'Prsa',
-  'Trbuh',
-  'Listovi',
-];
+export const FOCUS_GROUPS = ['Guzica', 'Biceps', 'Triceps', 'Ramena', 'Leđa', 'Noge', 'Prsa', 'Listovi'];
 
 export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Guzica: 'Guzica',
@@ -38,7 +32,6 @@ export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Leđa: 'Leđa',
   Noge: 'Noge',
   Prsa: 'Prsa',
-  Trbuh: 'Trbuh i struk (uklj. "ljubavne jastučiće")',
   Listovi: 'Listovi (potkoljenice)',
 };
 
