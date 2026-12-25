@@ -65,6 +65,9 @@ import {
   getTargetSets,
 } from '@/lib/split';
 import { ProgressBar } from '@/components/ProgressBar';
+import { Card } from '@/components/ui/Card';
+import { CardHeader } from '@/components/ui/CardHeader';
+import { colors } from '@/lib/theme';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
 import type { CreatineRecommendation } from '@/lib/ai';
@@ -406,13 +409,13 @@ export default function Home() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.dayNav}>
         <TouchableOpacity style={styles.dayNavBtn} onPress={() => setDate((d) => addDays(d, -1))}>
-          <Ionicons name="chevron-back" size={22} color="#1C2B23" />
+          <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setCalendarOpen(true)}>
           <Text style={styles.dayLabel}>{dayLabelHr(date)}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.dayNavBtn} onPress={() => setDate((d) => addDays(d, 1))}>
-          <Ionicons name="chevron-forward" size={22} color="#1C2B23" />
+          <Ionicons name="chevron-forward" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         {!isToday && (
           <TouchableOpacity style={styles.todayBtn} onPress={() => setDate(todayStr())}>
@@ -425,7 +428,7 @@ export default function Home() {
         {isToday && (
           <View style={styles.motivationCard}>
             <View style={styles.streakRow}>
-              <Ionicons name="flash" size={18} color="#F2A33B" />
+              <Ionicons name="flash" size={18} color={colors.warning} />
               <Text style={styles.streakText}>
                 {streak.current > 0 ? `${streak.current} dana zaredom` : 'Pokreni niz danas'}
               </Text>
@@ -434,15 +437,15 @@ export default function Home() {
           </View>
         )}
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="flame" size={18} color="#2E7D5B" />
-            <Text style={styles.cardTitle}>Kalorije</Text>
+        <View style={styles.heroCard}>
+          <View style={styles.heroHeader}>
+            <Ionicons name="flame" size={20} color={colors.primary} />
+            <Text style={styles.heroTitle}>Kalorije</Text>
           </View>
-          <Text style={styles.cardValue}>
-            {Math.round(totals.calories)} / {effectiveCalorieTarget} kcal
+          <Text style={styles.heroValue}>
+            {Math.round(totals.calories)} <Text style={styles.heroValueGoal}>/ {effectiveCalorieTarget} kcal</Text>
           </Text>
-          <ProgressBar progress={totals.calories / effectiveCalorieTarget} color="#2E7D5B" />
+          <ProgressBar progress={totals.calories / effectiveCalorieTarget} color={colors.primary} />
           {dietBreakActive && (
             <Text style={styles.emptyText}>
               Diet break tjedan — cilj je privremeno na održavanju ({effectiveCalorieTarget} kcal)
@@ -477,42 +480,33 @@ export default function Home() {
           </View>
         )}
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="egg" size={18} color="#3B6FB6" />
-            <Text style={styles.cardTitle}>Proteini</Text>
-          </View>
+        <Card>
+          <CardHeader icon="egg" title="Proteini" />
           <Text style={styles.cardValue}>
             {Math.round(totals.protein_g)} / {profile.protein_target_g} g
           </Text>
-          <ProgressBar progress={totals.protein_g / profile.protein_target_g} color="#3B6FB6" />
-        </View>
+          <ProgressBar progress={totals.protein_g / profile.protein_target_g} color={colors.primary} />
+        </Card>
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="water" size={18} color="#2CA6D6" />
-            <Text style={styles.cardTitle}>Voda</Text>
-          </View>
+        <Card>
+          <CardHeader icon="water" title="Voda" />
           <Text style={styles.cardValue}>
             {water} / {waterGoal} ml
           </Text>
-          <ProgressBar progress={water / waterGoal} color="#2CA6D6" />
+          <ProgressBar progress={water / waterGoal} color={colors.primary} />
           <TouchableOpacity style={styles.waterBtn} onPress={handleAddWater}>
             <Text style={styles.waterBtnText}>+ {WATER_STEP} ml</Text>
           </TouchableOpacity>
-        </View>
+        </Card>
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="bicycle" size={18} color="#E07A3F" />
-            <Text style={styles.cardTitle}>Cardio (zadnjih 7 dana)</Text>
-          </View>
+        <Card>
+          <CardHeader icon="bicycle" title="Cardio (zadnjih 7 dana)" />
           <Text style={styles.cardValue}>
             {weekCardioMinutes} / {cardioGoalMinutes(profile.goal)} min
           </Text>
           <ProgressBar
             progress={weekCardioMinutes / cardioGoalMinutes(profile.goal)}
-            color="#E07A3F"
+            color={colors.primary}
           />
 
           {cardioEntries.map((c) => (
@@ -570,13 +564,10 @@ export default function Home() {
               )}
             </>
           )}
-        </View>
+        </Card>
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="moon" size={18} color="#5C6BC0" />
-            <Text style={styles.cardTitle}>San</Text>
-          </View>
+        <Card>
+          <CardHeader icon="moon" title="San" />
           {isToday ? (
             <View style={styles.cardioAddRow}>
               <TextInput
@@ -604,14 +595,11 @@ export default function Home() {
               dodati bar pola sata sna ovaj tjedan.
             </Text>
           )}
-        </View>
+        </Card>
 
         {creatineEnabled && (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Ionicons name="flask" size={18} color="#8E5BC7" />
-              <Text style={styles.cardTitle}>Kreatin</Text>
-            </View>
+          <Card>
+            <CardHeader icon="flask" title="Kreatin" />
             {creatineStartDate && (
               <Text style={styles.emptyText}>Koristiš kreatin od {formatDateHr(creatineStartDate)}.</Text>
             )}
@@ -645,7 +633,7 @@ export default function Home() {
               disabled={scanningCreatine}
             >
               {scanningCreatine ? (
-                <ActivityIndicator color="#8E5BC7" />
+                <ActivityIndicator color={colors.primary} />
               ) : (
                 <Text style={styles.photoBtnSmallText}>
                   📷 {creatineProduct ? 'Skeniraj drugi proizvod' : 'Skeniraj proizvod (za točniju dozu)'}
@@ -653,14 +641,11 @@ export default function Home() {
               )}
             </TouchableOpacity>
             <Text style={styles.helperTextSmall}>Postavke kreatina mijenjaš u Profilu.</Text>
-          </View>
+          </Card>
         )}
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="restaurant" size={18} color="#1C2B23" />
-            <Text style={styles.cardTitle}>Obroci</Text>
-          </View>
+        <Card>
+          <CardHeader icon="restaurant" title="Obroci" />
 
           {MAIN_MEAL_TYPES.map((type) => {
             const entries = meals.filter((m) => m.type === type);
@@ -720,16 +705,13 @@ export default function Home() {
           )}
 
           <TouchableOpacity style={styles.addExtraBtn} onPress={() => setMealModalType('uzina')}>
-            <Ionicons name="add-circle" size={18} color="#2E7D5B" />
+            <Ionicons name="add-circle" size={18} color={colors.primary} />
             <Text style={styles.addExtraBtnText}>Pojeo/la sam još nešto</Text>
           </TouchableOpacity>
-        </View>
+        </Card>
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="barbell" size={18} color="#1C2B23" />
-            <Text style={styles.cardTitle}>Trening — {DAY_TYPE_LABEL[dayType]}</Text>
-          </View>
+        <Card>
+          <CardHeader icon="barbell" title={`Trening — ${DAY_TYPE_LABEL[dayType]}`} />
           {focusGroups.length > 0 && (
             <Text style={styles.emptyText}>
               Fokus: {focusGroups.map((g) => FOCUS_GROUP_LABEL[g]).join(', ')}
@@ -759,7 +741,7 @@ export default function Home() {
               <Text style={styles.addMealBtnText}>Idi na trening →</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </Card>
       </ScrollView>
 
       {profile && (
@@ -803,7 +785,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   dayNav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -811,64 +793,66 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingTop: 12,
     paddingBottom: 4,
-    backgroundColor: '#F4F8F6',
+    backgroundColor: colors.bg,
   },
   dayNavBtn: { padding: 6 },
-  dayLabel: { fontSize: 16, fontWeight: '800', color: '#1C2B23', minWidth: 110, textAlign: 'center' },
+  dayLabel: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, minWidth: 110, textAlign: 'center' },
   todayBtn: {
     position: 'absolute',
     right: 20,
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  todayBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 12 },
+  todayBtnText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
   container: { padding: 20, paddingTop: 8, gap: 16 },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 16,
+  cardValue: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
+  heroCard: {
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 20,
     gap: 10,
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { fontSize: 14, color: '#4F6A5C', fontWeight: '600' },
-  cardValue: { fontSize: 20, fontWeight: '800', color: '#1C2B23' },
+  heroHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroTitle: { fontSize: 14, color: colors.textMuted, fontWeight: '700' },
+  heroValue: { fontSize: 30, fontWeight: '800', color: colors.textPrimary },
+  heroValueGoal: { fontSize: 16, fontWeight: '600', color: colors.textSecondary },
   waterBtn: {
     alignSelf: 'flex-start',
-    backgroundColor: '#E5F3FA',
+    backgroundColor: colors.primaryTint,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
     marginTop: 4,
   },
-  waterBtnText: { color: '#1C6E94', fontWeight: '700' },
-  creatineDoneBtn: { backgroundColor: '#EEE6F7' },
-  creatineDoneBtnText: { color: '#8E5BC7' },
+  waterBtnText: { color: colors.primary, fontWeight: '700' },
+  creatineDoneBtn: { backgroundColor: colors.primaryTint },
+  creatineDoneBtnText: { color: colors.primary },
   photoBtnSmall: { alignSelf: 'flex-start', marginTop: 2 },
-  photoBtnSmallText: { color: '#8E5BC7', fontWeight: '700', fontSize: 13 },
-  helperTextSmall: { color: '#7A8B82', fontSize: 11, lineHeight: 15 },
+  photoBtnSmallText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
+  helperTextSmall: { color: colors.textSecondary, fontSize: 11, lineHeight: 15 },
   disableCreatineBtn: { alignSelf: 'flex-start', marginTop: 4 },
-  disableCreatineBtnText: { color: '#C0392B', fontSize: 12, fontWeight: '600' },
+  disableCreatineBtnText: { color: colors.danger, fontSize: 12, fontWeight: '600' },
   motivationCard: {
-    backgroundColor: '#1C2B23',
-    borderRadius: 14,
+    backgroundColor: colors.dark,
+    borderRadius: 16,
     padding: 16,
     gap: 6,
   },
   streakRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   streakText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   motivationText: { color: '#D7E6DC', fontSize: 13, lineHeight: 18 },
-  emptyText: { color: '#7A8B82', fontSize: 13 },
+  emptyText: { color: colors.textSecondary, fontSize: 13 },
   mealSlot: {
     borderTopWidth: 1,
-    borderTopColor: '#EEF2F0',
+    borderTopColor: colors.border,
     paddingTop: 10,
     gap: 6,
   },
   mealSlotHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  mealSlotLabel: { fontSize: 13, fontWeight: '700', color: '#1C2B23' },
-  mealSlotProteinHint: { fontSize: 12, color: '#3B6FB6', fontWeight: '600' },
+  mealSlotLabel: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  mealSlotProteinHint: { fontSize: 12, color: colors.primary, fontWeight: '600' },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -876,42 +860,47 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   listRowMain: { flex: 1 },
-  listRowTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23' },
-  listRowMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
-  deleteBtn: { color: '#C0392B', fontSize: 12, fontWeight: '600', marginLeft: 10 },
+  listRowTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  listRowMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  deleteBtn: { color: colors.danger, fontSize: 12, fontWeight: '600', marginLeft: 10 },
   addMealBtn: { alignSelf: 'flex-start', paddingVertical: 2 },
-  addMealBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  addMealBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   addExtraBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     borderTopWidth: 1,
-    borderTopColor: '#EEF2F0',
+    borderTopColor: colors.border,
     paddingTop: 10,
   },
-  addExtraBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  addExtraBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   cardioTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   cardioTypeChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F4F1EC',
+    backgroundColor: colors.bg,
   },
-  cardioTypeChipActive: { backgroundColor: '#FBE4D2' },
-  cardioTypeChipText: { color: '#7A8B82', fontSize: 12, fontWeight: '600' },
-  cardioTypeChipTextActive: { color: '#E07A3F' },
+  cardioTypeChipActive: { backgroundColor: colors.primaryTint },
+  cardioTypeChipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  cardioTypeChipTextActive: { color: colors.primary },
   cardioAddRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dietBreakCard: { backgroundColor: '#FBE4D2', borderRadius: 14, padding: 16, gap: 8 },
-  dietBreakTitle: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
-  dietBreakText: { color: '#A15C1E', fontSize: 13 },
+  dietBreakCard: { backgroundColor: colors.warningTint, borderRadius: 16, padding: 16, gap: 8 },
+  dietBreakTitle: { color: colors.warningText, fontWeight: '800', fontSize: 14 },
+  dietBreakText: { color: colors.warningText, fontSize: 13 },
   dietBreakRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  dietBreakAcceptBtn: { backgroundColor: '#2E7D5B', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
+  dietBreakAcceptBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
   dietBreakAcceptBtnText: { color: '#fff', fontWeight: '700' },
   dietBreakDismissBtn: { paddingVertical: 10, paddingHorizontal: 14 },
-  dietBreakDismissBtnText: { color: '#A15C1E', fontWeight: '700' },
+  dietBreakDismissBtnText: { color: colors.warningText, fontWeight: '700' },
   sleepWarning: {
-    backgroundColor: '#FBE4D2',
-    color: '#A15C1E',
+    backgroundColor: colors.warningTint,
+    color: colors.warningText,
     fontSize: 12,
     lineHeight: 17,
     padding: 10,
@@ -920,13 +909,13 @@ const styles = StyleSheet.create({
   },
   cardioInput: {
     borderWidth: 1,
-    borderColor: '#D7E0DB',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 8,
     fontSize: 15,
-    color: '#1C2B23',
-    backgroundColor: '#fff',
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
     width: 90,
   },
 });

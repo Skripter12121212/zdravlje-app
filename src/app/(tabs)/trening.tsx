@@ -367,7 +367,19 @@ export default function Trening() {
             </TouchableOpacity>
             {restSecondsLeft !== null && restSecondsLeft > 0 && restExerciseId === selected.id && (
               <View style={styles.restBar}>
+                <TouchableOpacity
+                  style={styles.restBarAdjustBtn}
+                  onPress={() => setRestSecondsLeft((s) => (s !== null ? Math.max(0, s - 15) : null))}
+                >
+                  <Text style={styles.restBarAdjustText}>−15s</Text>
+                </TouchableOpacity>
                 <Text style={styles.restBarText}>Odmor: {formatRestTime(restSecondsLeft)}</Text>
+                <TouchableOpacity
+                  style={styles.restBarAdjustBtn}
+                  onPress={() => setRestSecondsLeft((s) => (s !== null ? s + 15 : null))}
+                >
+                  <Text style={styles.restBarAdjustText}>+15s</Text>
+                </TouchableOpacity>
                 <TouchableOpacity onPress={() => setRestSecondsLeft(null)}>
                   <Text style={styles.restBarSkip}>Preskoči</Text>
                 </TouchableOpacity>
@@ -788,8 +800,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   restBarText: { color: '#1C2B23', fontWeight: '800', fontSize: 16 },
+  restBarAdjustBtn: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  restBarAdjustText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
   restBarSkip: { color: '#2E7D5B', fontWeight: '700' },
   coreCircuitBtnText: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
   coreCircuitBtnHint: { color: '#A15C1E', fontSize: 12, marginTop: 4 },
