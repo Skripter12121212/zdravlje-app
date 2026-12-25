@@ -43,9 +43,23 @@ export interface CalorieResult {
 /** Približna energetska gustoća promjene tjelesne mase. */
 const KCAL_PER_KG = 7700;
 
-/** Sigurna gornja granica tjedne promjene kilaže, kao % trenutne tjelesne mase (ACSM/zdravstvene smjernice). */
-function safeWeeklyPct(losing: boolean): number {
+/**
+ * Tvrdi sigurnosni strop tjedne promjene kilaže, kao % trenutne tjelesne mase
+ * (ACSM/zdravstvene smjernice) — primjenjuje se samo ako rok toliko zahtjeva, nikad kao zadani tempo.
+ */
+function maxSafeWeeklyPct(losing: boolean): number {
   return losing ? 1.0 : 0.5;
+}
+
+/**
+ * Udobniji zadani tempo — i dalje odlučan napredak, ali ne na samoj sigurnosnoj granici, kako
+ * deficit ne bi bio toliko strog da korisnik odustane od gladi. 0.7%/tjedan kod mršavljenja je
+ * unutar raspona koji praktičari (npr. Helms/Aragon/Trexler pregledi) preporučaju kao održiv za
+ * većinu ljudi uz očuvanje mišićne mase; 0.4% kod dobivanja mase ostaje blizu minimalnog
+ * potrebnog viška kako bi se minimizirao nepotreban dobitak masti.
+ */
+function comfortableWeeklyPct(losing: boolean): number {
+  return losing ? 0.7 : 0.4;
 }
 
 /**
@@ -213,13 +227,14 @@ interface DeadlineResult {
 const WEIGHT_REACHED_THRESHOLD_KG = 0.2;
 
 /**
- * Uvijek cilja na maksimalnu sigurnu tjednu stopu promjene kilaže (do 1%/tjedan kod mršavljenja,
- * 0.5%/tjedan kod dobivanja mase) — ne usporava kad je korisnik ispred rasporeda, jer je cilj
- * najbolji mogući napredak unutar roka ili brže od toga, nikad sporije. Zadani rok se koristi
- * samo kao provjera je li uopće ostvariv tom sigurnom stopom; ako nije, prijedlog je realniji,
- * kasniji datum. Kad je ciljna kilaža dosegnuta, cilj postaje održavanje (TDEE). Kalorije nikad
- * ne padaju ispod sigurnosnog minimuma (minCalories), čak ni uz "dopuštenu" tjednu stopu — u tom
- * slučaju se stvarna primijenjena stopa (i realniji datum) preračunaju iz tog nižeg deficita.
+ * Cilja na udobniji zadani tempo (comfortableWeeklyPct) — odlučan napredak, ali ne na samoj
+ * sigurnosnoj granici, da deficit ne bude toliko strog da korisnik odustane od gladi. Ne usporava
+ * kad je korisnik ispred rasporeda (nikad sporije od udobnog tempa), ali rok može ubrzati tempo
+ * iznad udobnog, do tvrdog sigurnosnog stropa (maxSafeWeeklyPct), ako je to jedini način da se
+ * stigne na vrijeme. Kad ni sigurnosni strop nije dovoljan, prijedlog je realniji, kasniji datum.
+ * Kad je ciljna kilaža dosegnuta, cilj postaje održavanje (TDEE). Kalorije nikad ne padaju ispod
+ * sigurnosnog minimuma (minCalories), čak ni uz "dopušteni" tempo — u tom slučaju se stvarna
+ * primijenjena stopa (i realniji datum) preračunaju iz tog nižeg deficita.
  */
 function calculateDeadlineCalories(input: CalorieInput, tdee: number, minCalories: number): DeadlineResult {
   const targetWeight = input.target_weight_kg!;
@@ -233,8 +248,15 @@ function calculateDeadlineCalories(input: CalorieInput, tdee: number, minCalorie
   }
 
   const losing = weightDeltaKg < 0;
-  const maxSafePct = safeWeeklyPct(losing);
-  let appliedWeeklyKg = (losing ? -1 : 1) * (maxSafePct / 100) * input.weight_kg;
+  const maxPct = maxSafeWeeklyPct(losing);
+  const comfortPct = comfortableWeeklyPct(losing);
+
+  const weeksAvailable = (targetDate.getTime() - today.getTime()) / msPerWeek;
+  const requiredPct =
+    weeksAvailable > 0 ? (Math.abs(weightDeltaKg) / weeksAvailable / input.weight_kg) * 100 : maxPct;
+  const appliedPct = Math.min(Math.max(requiredPct, comfortPct), maxPct);
+
+  let appliedWeeklyKg = (losing ? -1 : 1) * (appliedPct / 100) * input.weight_kg;
 
   let dailyKcalDelta = (appliedWeeklyKg * KCAL_PER_KG) / 7;
   let calorie_target = tdee + dailyKcalDelta;
