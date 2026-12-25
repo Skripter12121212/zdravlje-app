@@ -25,6 +25,7 @@ const EXERCISE_NAME_EN: Record<string, string> = {
   'Guma biceps pregib': 'resistance band bicep curl',
   'Francuski potisak na klupi': 'skull crusher',
   'Preskakanje vijače': 'jump rope',
+  'Sjedeći uspon na prste': 'seated calf raise',
 };
 
 /** Otvara YouTube pretragu za video pravilne tehnike izvođenja vježbe. */

@@ -35,6 +35,7 @@ import { volumeStatus, VOLUME_STATUS_LABEL, WEEKLY_VOLUME_MIN, WEEKLY_VOLUME_MAX
 import { applyDeloadToSets, applyDeloadToWeight, PLATEAU_COUNT_THRESHOLD } from '@/lib/deload';
 import { openFormVideo } from '@/lib/exerciseVideo';
 import { hasExerciseDemo } from '@/lib/exerciseDemo';
+import { EXERCISE_FORM_CUES } from '@/lib/exerciseCues';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { CoreCircuitModal } from '@/components/CoreCircuitModal';
 import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
@@ -342,6 +343,17 @@ export default function Trening() {
             <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
             <Text style={styles.howToBtnText}>Kako se pravilno radi (video)</Text>
           </TouchableOpacity>
+        )}
+
+        {EXERCISE_FORM_CUES[selected.name] && (
+          <View style={styles.cuesBox}>
+            <Text style={styles.cuesTitle}>Provjeri kod sebe</Text>
+            {EXERCISE_FORM_CUES[selected.name].map((cue) => (
+              <Text key={cue} style={styles.cuesItem}>
+                • {cue}
+              </Text>
+            ))}
+          </View>
         )}
 
         {isToday ? (
@@ -775,6 +787,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   howToBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  cuesBox: {
+    backgroundColor: '#EAF4EF',
+    borderRadius: 12,
+    padding: 14,
+    marginHorizontal: 20,
+    marginBottom: 12,
+    gap: 4,
+  },
+  cuesTitle: { color: '#1C2B23', fontWeight: '800', fontSize: 13, marginBottom: 4 },
+  cuesItem: { color: '#4F6A5C', fontSize: 13, lineHeight: 18 },
   form: { paddingHorizontal: 20, gap: 10, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 10 },
   third: { flex: 1 },

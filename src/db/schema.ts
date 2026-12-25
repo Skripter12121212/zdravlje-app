@@ -85,6 +85,8 @@ const SEED_EXERCISES: {
   { name: 'Uspon na prste stojeći', muscle_group: 'Listovi', min_reps: 15, max_reps: 25, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps', is_compound: 0 },
   { name: 'Uspon na prste s bučicama', muscle_group: 'Listovi', min_reps: 12, max_reps: 20, increment_kg: 1, equipment: 'bucice', tracking_type: 'reps', is_compound: 0 },
   { name: 'Uspon na prste na spravi', muscle_group: 'Listovi', min_reps: 12, max_reps: 20, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps', is_compound: 0 },
+  // Savijeno koljeno (za razliku od ostalih triju) favorizira soleus umjesto gastrocnemiusa — vidi split.ts MOVEMENT_PATTERN.
+  { name: 'Sjedeći uspon na prste', muscle_group: 'Listovi', min_reps: 12, max_reps: 20, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps', is_compound: 0 },
 ];
 
 export async function initDb(db: SQLiteDatabase): Promise<void> {

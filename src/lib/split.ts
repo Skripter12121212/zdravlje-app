@@ -59,6 +59,99 @@ function filterByEquipment(exercises: Exercise[], equipment?: string[] | null): 
   return exercises.filter((e) => e.equipment === 'tjelesna_tezina' || equipment.includes(e.equipment));
 }
 
+/**
+ * Pokretni obrazac/kut po vježbi — tamo gdje je dokazano da izbor vježbe stvarno pomiče GDJE
+ * unutar mišića raste (npr. ravna vs kosa klupa za prsa, overhead vs pushdown za triceps,
+ * koljensko vs kučno-dominantan pokret za noge, savijeno koljeno za soleus kod listova). Vježbe
+ * koje nisu ovdje dobivaju vlastito ime kao "obrazac" (tretiraju se kao jedinstvene) — nema
+ * dovoljno dokaza da je neka vježba unutar istog obrasca stvarno bolja od druge (npr. čučanj vs
+ * sprava za nogu, slobodni utezi vs sprave: meta-analize ne nalaze razliku u rastu kad su serije/
+ * trud izjednačeni), pa redoslijed unutar obrasca ne utječe na odabir.
+ */
+const MOVEMENT_PATTERN: Record<string, string> = {
+  // Prsa — ravna klupa jače aktivira donji/srednji dio, kosa klupa gornji dio (EMG studije).
+  'Potisak s klupe': 'horizontalni_potisak',
+  Sklekovi: 'horizontalni_potisak',
+  'Sklekovi širokim hvatom': 'horizontalni_potisak',
+  'Sklekovi s podignutim nogama': 'horizontalni_potisak',
+  'Kosi potisak s klupe': 'kosi_potisak',
+
+  // Ramena — potisak pretežno prednji/bočni delt, bočno podizanje izolira bočni, zaklon/guma stražnji.
+  'Potisak iznad glave': 'potisak_ramena',
+  'Potisak sa šipkom iznad glave': 'potisak_ramena',
+  'Arnoldov potisak': 'potisak_ramena',
+  'Bočno podizanje bučica': 'bocni_delt',
+  'Zaklon pretklon bučicama': 'straznji_delt',
+  'Guma povlačenje za ramena': 'straznji_delt',
+
+  // Leđa — vertikalno povlačenje (širina/lat) vs horizontalno (debljina/rombi), mrtvo dizanje poseban zgib kuka.
+  Zgibovi: 'vertikalno_povlacenje',
+  'Lat povlačenje na spravi': 'vertikalno_povlacenje',
+  'Veslanje sa šipkom u pretklonu': 'horizontalno_povlacenje',
+  'Veslanje s utegom': 'horizontalno_povlacenje',
+  'Veslanje na spravi': 'horizontalno_povlacenje',
+  'Guma veslanje': 'horizontalno_povlacenje',
+
+  // Triceps — overhead/rastegnuta pozicija dokazano jače raste dugu glavu od pushdown/neutralne pozicije.
+  'Triceps ekstenzija': 'triceps_rastegnuto',
+  'Francuski potisak na klupi': 'triceps_rastegnuto',
+  'Triceps ekstenzija s gumom': 'triceps_rastegnuto',
+  'Uski potisak sa šipkom': 'triceps_kompaktno',
+  'Zgibovi na klupi uskim hvatom': 'triceps_kompaktno',
+
+  // Noge — koljensko-dominantno (čučanj-tip) vs kučno-dominantno (zgib kuka) vs izolacija.
+  Čučanj: 'koljensko_dominantno',
+  'Prednji čučanj': 'koljensko_dominantno',
+  'Čučanj s bučicom': 'koljensko_dominantno',
+  'Potisak nogama': 'koljensko_dominantno',
+  'Čučanj s tijelom': 'koljensko_dominantno',
+  'Rumunjsko mrtvo dizanje sa šipkom': 'kucno_dominantno',
+  'Pregib nogu': 'hamstring_izolacija',
+  'Opružanje nogu na spravi': 'kvadriceps_izolacija',
+
+  // Guzica — izolacija zgloba kuka vs unilateralni/kučno-dominantan compound pokret.
+  'Hip thrust': 'zgib_kuka_izolacija',
+  'Guzični most': 'zgib_kuka_izolacija',
+  'Guma kick-back': 'zgib_kuka_izolacija',
+  'Bugarski čučanj': 'unilateralno',
+  'Zakoračaj s utegom': 'unilateralno',
+  'Rumunjsko mrtvo dizanje s bučicama': 'kucno_dominantno',
+
+  // Listovi — ravno koljeno (gastrocnemius) vs savijeno koljeno (soleus).
+  'Uspon na prste stojeći': 'gastrocnemius',
+  'Uspon na prste s bučicama': 'gastrocnemius',
+  'Uspon na prste na spravi': 'gastrocnemius',
+  'Sjedeći uspon na prste': 'soleus',
+};
+
+/**
+ * Bira `limit` vježbi iz `matches` tako da prvo pokrije sve različite pokretne obrasce prisutne
+ * (vidi MOVEMENT_PATTERN) prije nego uzme drugu vježbu iz istog obrasca — umjesto da jednostavno
+ * uzme prvih N po redoslijedu u bazi, što je dosad moglo dati npr. dva vrlo slična čučnja umjesto
+ * čučnja i mrtvog dizanja.
+ */
+function pickDiverse(matches: Exercise[], limit: number): Exercise[] {
+  const byPattern = new Map<string, Exercise[]>();
+  for (const ex of matches) {
+    const pattern = MOVEMENT_PATTERN[ex.name] ?? ex.name;
+    const bucket = byPattern.get(pattern);
+    if (bucket) bucket.push(ex);
+    else byPattern.set(pattern, [ex]);
+  }
+  const buckets = Array.from(byPattern.values());
+
+  const result: Exercise[] = [];
+  for (let round = 0; result.length < limit; round++) {
+    const before = result.length;
+    for (const bucket of buckets) {
+      if (result.length >= limit) break;
+      if (bucket[round]) result.push(bucket[round]);
+    }
+    if (result.length === before) break;
+  }
+  return result;
+}
+
 export function getExercisesForDayType(
   dayType: DayType,
   exercises: Exercise[],
@@ -84,7 +177,7 @@ export function getExercisesForDayType(
   for (const group of groups) {
     const matches = available.filter((e) => e.muscle_group === group);
     const limit = options?.focusGroups?.includes(group) ? perGroupLimit + 1 : perGroupLimit;
-    result.push(...matches.slice(0, limit));
+    result.push(...pickDiverse(matches, limit));
   }
   return result;
 }
