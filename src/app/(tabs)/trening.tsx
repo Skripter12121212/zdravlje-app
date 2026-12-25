@@ -6,6 +6,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -38,6 +39,7 @@ import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { CoreCircuitModal } from '@/components/CoreCircuitModal';
 import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
 import { recommendedRirTarget } from '@/lib/rir';
+import { nextSetSuggestion } from '@/lib/autoregulation';
 import { recommendedRestSeconds, formatRestTime } from '@/lib/restTimer';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import {
@@ -199,9 +201,16 @@ export default function Trening() {
     });
     setReps('');
     setRir('');
-    setSessionSets(await getSetsForSession(db, sessionId));
+    const updatedSets = await getSetsForSession(db, sessionId);
+    setSessionSets(updatedSets);
     setRestSecondsLeft(recommendedRestSeconds(selected));
     setRestExerciseId(selected.id);
+
+    const justLogged = updatedSets.filter((s) => s.exercise_id === selected.id).slice(-1)[0];
+    if (justLogged) {
+      const live = nextSetSuggestion(selected, justLogged, recommendedRirTarget(selected, setNumber + 1, targetSetsForSelected));
+      if (selected.increment_kg > 0) setWeight(String(live.weight_kg));
+    }
   }
 
   async function handleSubstitute(original: Exercise, replacement: Exercise) {
@@ -256,6 +265,9 @@ export default function Trening() {
     suggestion && isDeloadActive && suggestion.weight_kg > 0
       ? applyDeloadToWeight(suggestion.weight_kg)
       : null;
+  const lastLoggedSet = setsForSelected[setsForSelected.length - 1] ?? null;
+  const liveSetSuggestion =
+    selected && lastLoggedSet ? nextSetSuggestion(selected, lastLoggedSet, rirTargetForSelected) : null;
 
   const exercisesDoneToday = Array.from(new Set(sessionSets.map((s) => s.exercise_id)))
     .map((id) => exercises.find((e) => e.id === id))
@@ -332,79 +344,127 @@ export default function Trening() {
           </TouchableOpacity>
         )}
 
-        {isToday && (
-          <View style={styles.form}>
-            <View style={styles.row}>
-              {selected.increment_kg > 0 && (
-                <TextInput
-                  importantForAutofill="no"
-                  style={[styles.input, styles.third]}
-                  placeholder="Kg"
-                  keyboardType="decimal-pad"
-                  value={weight}
-                  onChangeText={setWeight}
-                />
-              )}
-              <TextInput
-                importantForAutofill="no"
-                style={[styles.input, styles.third]}
-                placeholder={selected.tracking_type === 'time' ? 'Sekunde' : 'Ponavljanja'}
-                keyboardType="number-pad"
-                value={reps}
-                onChangeText={setReps}
-              />
-              <TextInput
-                importantForAutofill="no"
-                style={[styles.input, styles.third]}
-                placeholder="RIR"
-                keyboardType="number-pad"
-                value={rir}
-                onChangeText={setRir}
-              />
-            </View>
-            <TouchableOpacity style={styles.addBtn} onPress={handleAddSet}>
-              <Text style={styles.addBtnText}>Dodaj seriju</Text>
-            </TouchableOpacity>
-            {restSecondsLeft !== null && restSecondsLeft > 0 && restExerciseId === selected.id && (
-              <View style={styles.restBar}>
-                <TouchableOpacity
-                  style={styles.restBarAdjustBtn}
-                  onPress={() => setRestSecondsLeft((s) => (s !== null ? Math.max(0, s - 15) : null))}
-                >
-                  <Text style={styles.restBarAdjustText}>−15s</Text>
-                </TouchableOpacity>
-                <Text style={styles.restBarText}>Odmor: {formatRestTime(restSecondsLeft)}</Text>
-                <TouchableOpacity
-                  style={styles.restBarAdjustBtn}
-                  onPress={() => setRestSecondsLeft((s) => (s !== null ? s + 15 : null))}
-                >
-                  <Text style={styles.restBarAdjustText}>+15s</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setRestSecondsLeft(null)}>
-                  <Text style={styles.restBarSkip}>Preskoči</Text>
-                </TouchableOpacity>
+        {isToday ? (
+          <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+            <Text style={styles.listTitle}>Serije — {selected.name}</Text>
+            {Array.from({ length: Math.max(targetSetsForSelected, setsForSelected.length + 1) }).map(
+              (_, i) => {
+                const setNumber = i + 1;
+                const logged = setsForSelected[i];
+                const isLocked = i > setsForSelected.length;
+
+                if (logged) {
+                  return (
+                    <View key={logged.id} style={styles.setSlotDone}>
+                      <Text style={styles.setSlotDoneText}>
+                        Serija {setNumber} ✓{' '}
+                        {selected.increment_kg > 0 ? `${logged.weight_kg} kg × ` : ''}
+                        {logged.reps} {selected.tracking_type === 'time' ? 's' : 'pon.'}
+                        {logged.rir !== null ? ` · RIR ${logged.rir}` : ''}
+                      </Text>
+                    </View>
+                  );
+                }
+
+                if (isLocked) {
+                  return (
+                    <View key={`locked-${i}`} style={styles.setSlotLocked}>
+                      <Ionicons name="lock-closed-outline" size={14} color="#A6B5AC" />
+                      <Text style={styles.setSlotLockedText}>Serija {setNumber}</Text>
+                    </View>
+                  );
+                }
+
+                return (
+                  <View key="active" style={styles.setSlotActive}>
+                    <Text style={styles.setSlotActiveLabel}>Serija {setNumber}</Text>
+                    {liveSetSuggestion && (
+                      <Text style={styles.setSlotSuggestion}>
+                        Preporuka za ovu seriju:{' '}
+                        {selected.increment_kg > 0 ? `${liveSetSuggestion.weight_kg} kg · ` : ''}
+                        {liveSetSuggestion.reps_target}{' '}
+                        {selected.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
+                        {rirTargetForSelected ? ` · RIR ${rirTargetForSelected}` : ''} —{' '}
+                        {liveSetSuggestion.note}
+                      </Text>
+                    )}
+                    <View style={styles.row}>
+                      {selected.increment_kg > 0 && (
+                        <TextInput
+                          importantForAutofill="no"
+                          style={[styles.input, styles.third]}
+                          placeholder="Kg"
+                          keyboardType="decimal-pad"
+                          value={weight}
+                          onChangeText={setWeight}
+                        />
+                      )}
+                      <TextInput
+                        importantForAutofill="no"
+                        style={[styles.input, styles.third]}
+                        placeholder={selected.tracking_type === 'time' ? 'Sekunde' : 'Ponavljanja'}
+                        keyboardType="number-pad"
+                        value={reps}
+                        onChangeText={setReps}
+                      />
+                      <TextInput
+                        importantForAutofill="no"
+                        style={[styles.input, styles.third]}
+                        placeholder="RIR"
+                        keyboardType="number-pad"
+                        value={rir}
+                        onChangeText={setRir}
+                      />
+                    </View>
+                    <TouchableOpacity style={styles.addBtn} onPress={handleAddSet}>
+                      <Text style={styles.addBtnText}>Dodaj seriju</Text>
+                    </TouchableOpacity>
+                    {restSecondsLeft !== null && restSecondsLeft > 0 && restExerciseId === selected.id && (
+                      <View style={styles.restBar}>
+                        <TouchableOpacity
+                          style={styles.restBarAdjustBtn}
+                          onPress={() =>
+                            setRestSecondsLeft((s) => (s !== null ? Math.max(0, s - 15) : null))
+                          }
+                        >
+                          <Text style={styles.restBarAdjustText}>−15s</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.restBarText}>Odmor: {formatRestTime(restSecondsLeft)}</Text>
+                        <TouchableOpacity
+                          style={styles.restBarAdjustBtn}
+                          onPress={() => setRestSecondsLeft((s) => (s !== null ? s + 15 : null))}
+                        >
+                          <Text style={styles.restBarAdjustText}>+15s</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => setRestSecondsLeft(null)}>
+                          <Text style={styles.restBarSkip}>Preskoči</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                );
+              }
+            )}
+          </ScrollView>
+        ) : (
+          <FlatList
+            data={setsForSelected}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.list}
+            ListHeaderComponent={<Text style={styles.listTitle}>Serije — {selected.name}</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>Još nema unesenih serija.</Text>}
+            renderItem={({ item }) => (
+              <View style={styles.setRow}>
+                <Text style={styles.setText}>Serija {item.set_number}</Text>
+                <Text style={styles.setText}>
+                  {selected.increment_kg > 0 ? `${item.weight_kg} kg × ` : ''}
+                  {item.reps} {selected.tracking_type === 'time' ? 's' : 'pon.'}
+                </Text>
+                <Text style={styles.setText}>{item.rir !== null ? `RIR ${item.rir}` : '—'}</Text>
               </View>
             )}
-          </View>
+          />
         )}
-
-        <FlatList
-          data={setsForSelected}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.list}
-          ListHeaderComponent={<Text style={styles.listTitle}>Serije — {selected.name}</Text>}
-          ListEmptyComponent={<Text style={styles.empty}>Još nema unesenih serija.</Text>}
-          renderItem={({ item }) => (
-            <View style={styles.setRow}>
-              <Text style={styles.setText}>Serija {item.set_number}</Text>
-              <Text style={styles.setText}>
-                {selected.increment_kg > 0 ? `${item.weight_kg} kg × ` : ''}
-                {item.reps} {selected.tracking_type === 'time' ? 's' : 'pon.'}
-              </Text>
-              <Text style={styles.setText}>{item.rir !== null ? `RIR ${item.rir}` : '—'}</Text>
-            </View>
-          )}
-        />
       </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -730,6 +790,29 @@ const styles = StyleSheet.create({
   },
   addBtn: { backgroundColor: '#2E7D5B', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   addBtnText: { color: '#fff', fontWeight: '700' },
+  setSlotDone: {
+    backgroundColor: '#EAF4EF',
+    borderRadius: 10,
+    padding: 12,
+  },
+  setSlotDoneText: { color: '#1C2B23', fontWeight: '700', fontSize: 14 },
+  setSlotLocked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    padding: 12,
+  },
+  setSlotLockedText: { color: '#A6B5AC', fontWeight: '600', fontSize: 14 },
+  setSlotActive: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#2E7D5B',
+  },
+  setSlotActiveLabel: { color: '#1C2B23', fontWeight: '800', fontSize: 15 },
+  setSlotSuggestion: { color: '#4F6A5C', fontSize: 13, lineHeight: 18 },
   list: { padding: 20, gap: 8 },
   listTitle: { fontSize: 13, fontWeight: '700', color: '#4F6A5C', marginBottom: 6 },
   empty: { textAlign: 'center', color: '#7A8B82', marginTop: 10 },

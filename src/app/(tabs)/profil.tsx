@@ -119,15 +119,19 @@ export default function ProfilScreen() {
   };
 
   function toggleFocusGroup(group: string) {
-    setFocusGroups((groups) =>
-      groups.includes(group) ? groups.filter((g) => g !== group) : [...groups, group]
-    );
+    setFocusGroups((groups) => {
+      const next = groups.includes(group) ? groups.filter((g) => g !== group) : [...groups, group];
+      setSetting(db, 'focus_muscle_groups', JSON.stringify(next));
+      return next;
+    });
   }
 
   function toggleHomeEquipment(item: string) {
-    setHomeEquipment((items) =>
-      items.includes(item) ? items.filter((i) => i !== item) : [...items, item]
-    );
+    setHomeEquipment((items) => {
+      const next = items.includes(item) ? items.filter((i) => i !== item) : [...items, item];
+      setSetting(db, 'home_equipment', JSON.stringify(next));
+      return next;
+    });
   }
 
   const handleRecognizeEquipment = async () => {
@@ -136,7 +140,11 @@ export default function ProfilScreen() {
     setEquipmentError('');
     try {
       const recognized = await recognizeHomeEquipment(db, equipmentDescription.trim());
-      setHomeEquipment((items) => Array.from(new Set([...items, ...recognized])));
+      setHomeEquipment((items) => {
+        const next = Array.from(new Set([...items, ...recognized]));
+        setSetting(db, 'home_equipment', JSON.stringify(next));
+        return next;
+      });
       if (recognized.length === 0) {
         setEquipmentError('AI nije prepoznao nijednu opremu s popisa u tom opisu.');
       }
@@ -148,9 +156,11 @@ export default function ProfilScreen() {
   };
 
   function updateMinutesForDay(index: number, delta: number) {
-    setTrainingMinutes((mins) =>
-      mins.map((m, i) => (i === index ? Math.max(0, Math.min(150, m + delta)) : m))
-    );
+    setTrainingMinutes((mins) => {
+      const next = mins.map((m, i) => (i === index ? Math.max(0, Math.min(150, m + delta)) : m));
+      setSetting(db, 'training_minutes_per_weekday', JSON.stringify(next));
+      return next;
+    });
   }
 
   async function handleToggleCreatineEnabled() {
