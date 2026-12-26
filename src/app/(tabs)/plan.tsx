@@ -13,7 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMealPlan, getProfile, getSetting, saveMealPlan, setSetting } from '@/db/queries';
 import { weekStartStr, formatDateHr, addDays } from '@/lib/date';
-import { generateWeeklyMealPlan, isVolumeCompliant, mealEnergyDensity, regenerateMealChecked } from '@/lib/mealPlanAi';
+import {
+  generateWeeklyMealPlan,
+  isVolumeCompliant,
+  mealEnergyDensity,
+  regenerateMealChecked,
+  weeklyPlanCost,
+} from '@/lib/mealPlanAi';
 import { mealAllergenViolations } from '@/lib/allergens';
 import { MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets } from '@/lib/calc';
@@ -25,6 +31,8 @@ import {
   KITCHEN_EQUIPMENT,
   KITCHEN_EQUIPMENT_LABEL,
   MEAL_TYPE_LABEL,
+  toWeeklyBudgetEur,
+  type BudgetPeriod,
   type FoodVolumeLevel,
   type MealPlanData,
   type MealType,
@@ -46,6 +54,7 @@ export default function Plan() {
   const [trainingDayOffsets, setTrainingDayOffsets] = useState<number[]>([]);
   const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
+  const [weeklyBudgetEur, setWeeklyBudgetEur] = useState<number | null>(null);
 
   const weekStart = weekStartStr();
 
@@ -57,6 +66,14 @@ export default function Plan() {
     setFoodVolume((volumeRaw as FoodVolumeLevel) || 'srednje');
     const allergensRaw = await getSetting(db, 'selected_allergens');
     setSelectedAllergens(allergensRaw ? JSON.parse(allergensRaw) : []);
+    const budgetPeriodRaw = await getSetting(db, 'budget_period');
+    const budgetAmountRaw = await getSetting(db, 'budget_amount_eur');
+    const budgetAmount = budgetAmountRaw ? parseFloat(budgetAmountRaw) : NaN;
+    setWeeklyBudgetEur(
+      Number.isFinite(budgetAmount) && budgetAmount > 0
+        ? toWeeklyBudgetEur((budgetPeriodRaw as BudgetPeriod) || 'tjedno', budgetAmount)
+        : null
+    );
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
     if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
     const equipmentRaw = await getSetting(db, 'kitchen_equipment');
@@ -128,7 +145,8 @@ export default function Plan() {
         dietBreakActive,
         trainingDayOffsets,
         foodVolume,
-        selectedAllergens
+        selectedAllergens,
+        weeklyBudgetEur
       );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
@@ -155,7 +173,8 @@ export default function Plan() {
         dietBreakActive,
         trainingDayOffsets.includes(dayOffset),
         foodVolume,
-        selectedAllergens
+        selectedAllergens,
+        weeklyBudgetEur
       );
       const updated: MealPlanData = {
         ...plan,
@@ -186,6 +205,18 @@ export default function Plan() {
             <Text style={styles.dietBreakNote}>
               Diet break tjedan — plan cilja {effectiveCalorieTarget} kcal/dan (održavanje) umjesto
               uobičajenog deficita.
+            </Text>
+          )}
+          {plan && (
+            <Text
+              style={[
+                styles.budgetLine,
+                weeklyBudgetEur != null && weeklyPlanCost(plan) > weeklyBudgetEur && styles.budgetOver,
+              ]}
+            >
+              Procijenjeni tjedni trošak: {weeklyPlanCost(plan).toFixed(2)} €
+              {weeklyBudgetEur != null ? ` / cilj ${weeklyBudgetEur.toFixed(2)} €` : ''} (gruba AI
+              procjena, ne stvarna cijena)
             </Text>
           )}
           <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
@@ -287,7 +318,8 @@ export default function Plan() {
                       </View>
                       <Text style={styles.mealName}>{meal.name}</Text>
                       <Text style={styles.mealMeta}>
-                        {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
+                        {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti · ~
+                        {meal.estimated_price_eur.toFixed(2)} €
                       </Text>
                       {mealAllergenViolations(meal, selectedAllergens).length > 0 && (
                         <Text style={styles.allergenWarning}>
@@ -331,6 +363,8 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23', marginBottom: 6 },
   helperText: { color: '#7A8B82', fontSize: 12 },
   dietBreakNote: { color: '#A15C1E', fontSize: 12, marginTop: 8, lineHeight: 17 },
+  budgetLine: { color: '#2E7D5B', fontSize: 12, fontWeight: '600', marginTop: 8, lineHeight: 17 },
+  budgetOver: { color: '#C0392B' },
   fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stepperBtn: {

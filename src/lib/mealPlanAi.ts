@@ -34,6 +34,7 @@ const dayPlanSchema = {
           protein_g: { type: 'NUMBER' },
           fat_g: { type: 'NUMBER' },
           total_weight_g: { type: 'INTEGER' },
+          estimated_price_eur: { type: 'NUMBER' },
           ingredients: {
             type: 'ARRAY',
             items: {
@@ -47,7 +48,9 @@ const dayPlanSchema = {
             },
           },
         },
-        required: ['type', 'name', 'calories', 'protein_g', 'fat_g', 'total_weight_g', 'ingredients'],
+        required: [
+          'type', 'name', 'calories', 'protein_g', 'fat_g', 'total_weight_g', 'estimated_price_eur', 'ingredients',
+        ],
       },
     },
   },
@@ -162,6 +165,24 @@ export function isVolumeCompliant(
   return max === null || mealEnergyDensity(meal) <= max;
 }
 
+/** Procjena cijene NIJE kozmetika — korisnik je eksplicitno rekao da cilj nije samo ukusniji nego
+ * i povoljniji obrok (tjedni budžet za namirnice). Favorizira jeftine osnovne namirnice bez da
+ * žrtvuje okus (začini/marinade su jeftini, premium meso/riba nisu), u skladu s TASTE_INSTRUCTION. */
+function budgetInstruction(weeklyBudgetEur: number | null, overageNote: string): string {
+  if (weeklyBudgetEur == null) return '';
+  return (
+    `\n- TJEDNI BUDŽET ZA NAMIRNICE: ${weeklyBudgetEur.toFixed(2)} € — favoriziraj povoljne ` +
+    'osnovne namirnice (riža, tjestenina, zobene pahuljice, grah/leća/slanutak, jaja, piletinska ' +
+    'bedra umjesto prsa/fileta, smrznuto/sezonsko povrće, veća ekonomična pakiranja) i izbjegavaj ' +
+    'skupe premium namirnice (file odreska, losos, škampi, egzotično voće/orašasti plodovi u ' +
+    'velikim količinama) osim povremeno. Ukus i dalje mora biti odličan (vidi uputu o okusu ispod) ' +
+    '— začini/marinade su jeftini i ne utječu na budžet, jeftinija osnovna namirnica uz dobar ' +
+    `začin je i dalje ukusan obrok. Procijeni realnu cijenu svakog obroka (estimated_price_eur) po ` +
+    'hrvatskim cijenama u Konzumu/Lidlu/Kauflandu/Sparu.' +
+    overageNote
+  );
+}
+
 function buildProfileContext(
   profile: Profile,
   dislikes: string,
@@ -171,7 +192,9 @@ function buildProfileContext(
   isDietBreakWeek: boolean,
   trainingContextLine: string,
   foodVolume: FoodVolumeLevel,
-  selectedAllergenIds: string[]
+  selectedAllergenIds: string[],
+  weeklyBudgetEur: number | null,
+  budgetOverageNote: string = ''
 ): string {
   const equipmentLine =
     kitchenEquipment.length > 0
@@ -196,9 +219,19 @@ Profil korisnika:
 - oprema za kuhanje koju ima kod kuće: ${equipmentLine} — koristi ISKLJUČIVO recepte izvedive s tom opremom (npr. ako nema pećnicu, ne predlaži pečenje u pećnici; ako nema air fryer, ne predlaži air fryer recepte)
 - mjerne jedinice: metrički sustav (g, ml, kom), dućani su hrvatski (Konzum, Lidl, Kaufland, Spar)
 ${trainingContextLine}
-${foodVolumeInstruction(foodVolume)}
+${foodVolumeInstruction(foodVolume)}${budgetInstruction(weeklyBudgetEur, budgetOverageNote)}
 ${TASTE_INSTRUCTION}
 `;
+}
+
+/** Zbroj procijenjenih cijena svih obroka u tjednom planu — izvedeno iz podataka (kao
+ * isVolumeCompliant), ne pohranjeno zasebno. Koristi ga i kodna provjera budžeta i prikaz na
+ * ekranu. */
+export function weeklyPlanCost(data: Pick<MealPlanData, 'days'>): number {
+  return data.days.reduce(
+    (sum, day) => sum + day.meals.reduce((daySum, meal) => daySum + meal.estimated_price_eur, 0),
+    0
+  );
 }
 
 /** Spaja provjeru volumena i alergena u jedan razlog za ponovni pokušaj — null znači da je obrok
@@ -228,6 +261,10 @@ function complianceIssue(
   return `prethodni prijedlog ("${meal.name}") nije zadovoljio zahtjeve: ${parts.join('; ')}. Zadrži ISTI kalorijski i proteinski cilj.`;
 }
 
+/** Dio iznad kojeg se tjedni budžet smatra premašenim dovoljno da je vrijedno ponovnog pokušaja
+ * (mala tolerancija jer je procjena cijene inherentno manje precizna od kalorija/mase). */
+const BUDGET_RETRY_TOLERANCE = 1.1;
+
 export async function generateWeeklyMealPlan(
   db: SQLiteDatabase,
   profile: Profile,
@@ -238,7 +275,66 @@ export async function generateWeeklyMealPlan(
   isDietBreakWeek = false,
   trainingDayOffsets: number[] = [],
   foodVolume: FoodVolumeLevel = 'srednje',
-  selectedAllergenIds: string[] = []
+  selectedAllergenIds: string[] = [],
+  weeklyBudgetEur: number | null = null
+): Promise<MealPlanData> {
+  const data = await generateWeeklyMealPlanAttempt(
+    db,
+    profile,
+    dislikes,
+    prepDaysPerWeek,
+    kitchenEquipment,
+    effectiveCalorieTarget,
+    isDietBreakWeek,
+    trainingDayOffsets,
+    foodVolume,
+    selectedAllergenIds,
+    weeklyBudgetEur,
+    ''
+  );
+
+  if (weeklyBudgetEur == null) return data;
+  const total = weeklyPlanCost(data);
+  if (total <= weeklyBudgetEur * BUDGET_RETRY_TOLERANCE) return data;
+
+  const overageNote =
+    `\n- NAPOMENA: prethodni prijedlog je procijenjen na ${total.toFixed(2)} €, što je ` +
+    `${(total - weeklyBudgetEur).toFixed(2)} € iznad budžeta — ovaj put stvarno zamijeni skuplje ` +
+    'namirnice/obroke jeftinijim osnovnim namirnicama dok ne staneš unutar budžeta, bez žrtvovanja okusa.';
+
+  try {
+    return await generateWeeklyMealPlanAttempt(
+      db,
+      profile,
+      dislikes,
+      prepDaysPerWeek,
+      kitchenEquipment,
+      effectiveCalorieTarget,
+      isDietBreakWeek,
+      trainingDayOffsets,
+      foodVolume,
+      selectedAllergenIds,
+      weeklyBudgetEur,
+      overageNote
+    );
+  } catch {
+    return data;
+  }
+}
+
+async function generateWeeklyMealPlanAttempt(
+  db: SQLiteDatabase,
+  profile: Profile,
+  dislikes: string,
+  prepDaysPerWeek: number,
+  kitchenEquipment: string[],
+  effectiveCalorieTarget: number,
+  isDietBreakWeek: boolean,
+  trainingDayOffsets: number[],
+  foodVolume: FoodVolumeLevel,
+  selectedAllergenIds: string[],
+  weeklyBudgetEur: number | null,
+  budgetOverageNote: string
 ): Promise<MealPlanData> {
   const apiKey = await getSetting(db, 'gemini_api_key');
   if (!apiKey) throw new MissingApiKeyError();
@@ -248,8 +344,8 @@ export async function generateWeeklyMealPlan(
       ? `- dani treninga ovaj tjedan (day_offset, 0=ponedjeljak..6=nedjelja): ${trainingDayOffsets.join(', ')} — na te dane rasporedi nešto veći udio ugljikohidrata (posebno u obroku prije/nakon treninga) radi energije i oporavka mišića; na dane odmora malo manje ugljikohidrata uz isti ukupni kalorijski cilj (isti princip kao kod "carb cycling")`
       : '- korisnik trenutno ne trenira / nema definiran raspored treninga ovaj tjedan';
 
-  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Za svaki obrok procijeni i ukupnu masu cijelog obroka u gramima (total_weight_g, zbroj svih sastojaka) — ovo se stvarno provjerava u kodu, ne izmišljaj nisku/visoku vrijednost da "izgleda dobro", procijeni realno. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
-${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume, selectedAllergenIds)}
+  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Za svaki obrok procijeni i ukupnu masu cijelog obroka u gramima (total_weight_g, zbroj svih sastojaka) i procijenjenu cijenu namirnica u eurima (estimated_price_eur) — oboje se stvarno provjerava u kodu, ne izmišljaj vrijednosti da "izgledaju dobro", procijeni realno. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
+${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume, selectedAllergenIds, weeklyBudgetEur, budgetOverageNote)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   const data = (await callGemini(apiKey, prompt, planSchema)) as MealPlanData;
@@ -271,6 +367,7 @@ Odgovori isključivo JSON objektom prema shemi.`;
           isTrainingDay,
           foodVolume,
           selectedAllergenIds,
+          weeklyBudgetEur,
           meal,
           issue
         ).then((replacement) => {
@@ -298,6 +395,7 @@ async function retryMealForCompliance(
   isTrainingDay: boolean,
   foodVolume: FoodVolumeLevel,
   selectedAllergenIds: string[],
+  weeklyBudgetEur: number | null,
   meal: PlannedMeal,
   reason: string
 ): Promise<PlannedMeal> {
@@ -313,7 +411,8 @@ async function retryMealForCompliance(
       isDietBreakWeek,
       isTrainingDay,
       foodVolume,
-      selectedAllergenIds
+      selectedAllergenIds,
+      weeklyBudgetEur
     );
   } catch {
     return meal;
@@ -331,7 +430,8 @@ export async function regenerateMeal(
   isDietBreakWeek = false,
   isTrainingDay = false,
   foodVolume: FoodVolumeLevel = 'srednje',
-  selectedAllergenIds: string[] = []
+  selectedAllergenIds: string[] = [],
+  weeklyBudgetEur: number | null = null
 ): Promise<PlannedMeal> {
   const apiKey = await getSetting(db, 'gemini_api_key');
   if (!apiKey) throw new MissingApiKeyError();
@@ -340,8 +440,8 @@ export async function regenerateMeal(
     ? '- ovo je dan treninga — slobodno stavi nešto veći udio ugljikohidrata u ovaj obrok radi energije/oporavka'
     : '- ovo je dan odmora bez treninga';
 
-  const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Procijeni i ukupnu masu obroka u gramima (total_weight_g, zbroj svih sastojaka) — ovo se stvarno provjerava u kodu. Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
-${buildProfileContext(profile, dislikes, 7, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume, selectedAllergenIds)}
+  const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Procijeni i ukupnu masu obroka u gramima (total_weight_g, zbroj svih sastojaka) i procijenjenu cijenu namirnica u eurima (estimated_price_eur) — oboje se stvarno provjerava u kodu. Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
+${buildProfileContext(profile, dislikes, 7, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume, selectedAllergenIds, weeklyBudgetEur)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   const mealSchema = dayPlanSchema.properties.meals.items;
@@ -363,7 +463,8 @@ export async function regenerateMealChecked(
   isDietBreakWeek = false,
   isTrainingDay = false,
   foodVolume: FoodVolumeLevel = 'srednje',
-  selectedAllergenIds: string[] = []
+  selectedAllergenIds: string[] = [],
+  weeklyBudgetEur: number | null = null
 ): Promise<PlannedMeal> {
   const meal = await regenerateMeal(
     db,
@@ -376,7 +477,8 @@ export async function regenerateMealChecked(
     isDietBreakWeek,
     isTrainingDay,
     foodVolume,
-    selectedAllergenIds
+    selectedAllergenIds,
+    weeklyBudgetEur
   );
   const issue = complianceIssue(meal, foodVolume, selectedAllergenIds);
   if (!issue) return meal;
@@ -390,6 +492,7 @@ export async function regenerateMealChecked(
     isTrainingDay,
     foodVolume,
     selectedAllergenIds,
+    weeklyBudgetEur,
     meal,
     issue
   );

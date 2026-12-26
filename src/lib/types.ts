@@ -301,6 +301,25 @@ export const ALLERGENS: Allergen[] = [
   },
 ];
 
+/**
+ * Tjedni budžet za namirnice — korisnik unosi tjedno ili mjesečno, interno se uvijek svodi na
+ * tjedno (WEEKS_PER_MONTH = prosječan broj tjedana u mjesecu) jer se plan obroka generira po
+ * tjednu (vidi weeklyPlanCost u mealPlanAi.ts).
+ */
+export const BUDGET_PERIODS = ['tjedno', 'mjesecno'] as const;
+export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
+
+export const BUDGET_PERIOD_LABEL: Record<BudgetPeriod, string> = {
+  tjedno: 'Tjedno',
+  mjesecno: 'Mjesečno',
+};
+
+export const WEEKS_PER_MONTH = 4.345;
+
+export function toWeeklyBudgetEur(period: BudgetPeriod, amount: number): number {
+  return period === 'mjesecno' ? amount / WEEKS_PER_MONTH : amount;
+}
+
 export type MealType = 'dorucak' | 'rucak' | 'vecera' | 'uzina';
 export type StoreDepartment =
   | 'voce_povrce'
@@ -326,6 +345,10 @@ export interface PlannedMeal {
   /** Procijenjena ukupna masa cijelog obroka u gramima (zbroj svih sastojaka) — koristi se za
    * provjeru energetske gustoće (vidi FOOD_VOLUME_MAX_DENSITY u mealPlanAi.ts), ne samo brojke. */
   total_weight_g: number;
+  /** Procijenjena cijena namirnica za ovaj obrok u eurima (hrvatske cijene, Konzum/Lidl/Kaufland/
+   * Spar) — AI-ova procjena, ne stvarna cijena; koristi se za provjeru tjednog budžeta (vidi
+   * weeklyPlanCost u mealPlanAi.ts). */
+  estimated_price_eur: number;
   ingredients: PlannedIngredient[];
 }
 

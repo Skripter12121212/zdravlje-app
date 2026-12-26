@@ -9,13 +9,24 @@ import { cancelCreatineReminders } from '@/lib/notifications';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
-import { ALLERGENS, FOOD_VOLUME_LABEL, FOOD_VOLUME_LEVELS, type FoodVolumeLevel } from '@/lib/types';
+import {
+  ALLERGENS,
+  BUDGET_PERIOD_LABEL,
+  BUDGET_PERIODS,
+  FOOD_VOLUME_LABEL,
+  FOOD_VOLUME_LEVELS,
+  toWeeklyBudgetEur,
+  type BudgetPeriod,
+  type FoodVolumeLevel,
+} from '@/lib/types';
 
 export default function PrehranaPostavkeScreen() {
   const db = useSQLiteContext();
   const [apiKey, setApiKey] = useState('');
   const [dislikes, setDislikes] = useState('');
   const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
+  const [budgetPeriod, setBudgetPeriod] = useState<BudgetPeriod>('tjedno');
+  const [budgetAmount, setBudgetAmount] = useState('');
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
   const [allergensSaved, setAllergensSaved] = useState(false);
   const [aiSaved, setAiSaved] = useState(false);
@@ -29,6 +40,9 @@ export default function PrehranaPostavkeScreen() {
     setFoodVolume((volumeRaw as FoodVolumeLevel) || 'srednje');
     const allergensRaw = await getSetting(db, 'selected_allergens');
     setSelectedAllergens(allergensRaw ? JSON.parse(allergensRaw) : []);
+    const periodRaw = await getSetting(db, 'budget_period');
+    setBudgetPeriod((periodRaw as BudgetPeriod) || 'tjedno');
+    setBudgetAmount((await getSetting(db, 'budget_amount_eur')) ?? '');
     setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
   }, [db]);
@@ -53,6 +67,8 @@ export default function PrehranaPostavkeScreen() {
     await setSetting(db, 'gemini_api_key', apiKey.trim());
     await setSetting(db, 'dislikes', dislikes.trim());
     await setSetting(db, 'food_volume_preference', foodVolume);
+    await setSetting(db, 'budget_period', budgetPeriod);
+    await setSetting(db, 'budget_amount_eur', budgetAmount.trim());
     setAiSaved(true);
     setTimeout(() => setAiSaved(false), 2000);
   };
@@ -163,6 +179,41 @@ export default function PrehranaPostavkeScreen() {
               </TouchableOpacity>
             ))}
           </View>
+
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Budžet za namirnice — opcionalno</Text>
+          <Text style={styles.helperText}>
+            Cilj je i dalje što ukusnija hrana, ali uz jeftinije namirnice (riža, jaja, piletinska
+            bedra, sezonsko povrće...) umjesto skupih. Ako plan ipak prijeđe budžet, app ga jednom
+            automatski pokuša ponovno jeftinije — procjena cijene je gruba (hrvatske cijene), ne
+            stvarni račun.
+          </Text>
+          <View style={[styles.segmented, { marginTop: 8 }]}>
+            {BUDGET_PERIODS.map((opt) => (
+              <TouchableOpacity
+                key={opt}
+                style={[styles.segment, budgetPeriod === opt && styles.segmentActive]}
+                onPress={() => setBudgetPeriod(opt)}
+              >
+                <Text style={[styles.segmentText, budgetPeriod === opt && styles.segmentTextActive]}>
+                  {BUDGET_PERIOD_LABEL[opt]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TextInput
+            importantForAutofill="no"
+            style={[styles.input, { marginTop: 8 }]}
+            value={budgetAmount}
+            onChangeText={setBudgetAmount}
+            placeholder={budgetPeriod === 'tjedno' ? 'Npr. 60 (€ tjedno)' : 'Npr. 260 (€ mjesečno)'}
+            placeholderTextColor={colors.textSecondary}
+            keyboardType="decimal-pad"
+          />
+          {!!parseFloat(budgetAmount) && (
+            <Text style={styles.helperText}>
+              ≈ {toWeeklyBudgetEur(budgetPeriod, parseFloat(budgetAmount)).toFixed(2)} € tjedno
+            </Text>
+          )}
 
           <TouchableOpacity style={styles.saveBtn} onPress={saveAiSettings}>
             <Text style={styles.saveBtnText}>{aiSaved ? 'Spremljeno ✓' : 'Spremi AI postavke'}</Text>
