@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getCardioLogsForRange, getLatestCheckIn, getProfile, getSetting, saveProfile } from '@/db/queries';
 import { calculateBodyFatPercent, calculateTargets, GOAL_LABEL } from '@/lib/calc';
@@ -131,6 +131,7 @@ export default function CiljeviScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <KeyboardAvoidingView style={styles.flex} behavior="height">
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
           <CardHeader icon="flag-outline" title="Cilj" />
@@ -236,12 +237,14 @@ export default function CiljeviScreen() {
           </Text>
         </Card>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   container: { padding: 20, gap: 16 },
   row: {
     flexDirection: 'row',
