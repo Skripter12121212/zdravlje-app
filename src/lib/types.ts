@@ -345,10 +345,6 @@ export interface PlannedMeal {
   /** Procijenjena ukupna masa cijelog obroka u gramima (zbroj svih sastojaka) — koristi se za
    * provjeru energetske gustoće (vidi FOOD_VOLUME_MAX_DENSITY u mealPlanAi.ts), ne samo brojke. */
   total_weight_g: number;
-  /** Procijenjena cijena namirnica za ovaj obrok u eurima (hrvatske cijene, Konzum/Lidl/Kaufland/
-   * Spar) — AI-ova procjena, ne stvarna cijena; koristi se za provjeru tjednog budžeta (vidi
-   * weeklyPlanCost u mealPlanAi.ts). */
-  estimated_price_eur: number;
   ingredients: PlannedIngredient[];
 }
 
@@ -357,9 +353,21 @@ export interface PlannedDay {
   meals: PlannedMeal[];
 }
 
+export interface ShoppingListItem {
+  name: string;
+  /**
+   * Procijenjena cijena ZA UKUPNU KOLIČINU ovog sastojka za cijeli tjedan (hrvatske cijene,
+   * Konzum/Lidl/Kaufland/Spar) — AI-ova procjena, ne stvarna cijena. Namjerno je cijena vezana
+   * uz zbirnu listu za kupovinu, a ne uz svaki obrok posebno: isti sastojak (npr. riža, ulje,
+   * začini) se inače koristi u više obroka kroz tjedan, pa bi procjena po obroku brojila istu
+   * kupljenu namirnicu više puta i sustavno napuhala tjedni trošak (vidi weeklyPlanCost).
+   */
+  estimated_price_eur: number;
+}
+
 export interface ShoppingListGroup {
   department: StoreDepartment;
-  items: string[];
+  items: ShoppingListItem[];
 }
 
 export interface MealPlanData {

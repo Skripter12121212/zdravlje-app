@@ -34,7 +34,6 @@ const dayPlanSchema = {
           protein_g: { type: 'NUMBER' },
           fat_g: { type: 'NUMBER' },
           total_weight_g: { type: 'INTEGER' },
-          estimated_price_eur: { type: 'NUMBER' },
           ingredients: {
             type: 'ARRAY',
             items: {
@@ -48,9 +47,7 @@ const dayPlanSchema = {
             },
           },
         },
-        required: [
-          'type', 'name', 'calories', 'protein_g', 'fat_g', 'total_weight_g', 'estimated_price_eur', 'ingredients',
-        ],
+        required: ['type', 'name', 'calories', 'protein_g', 'fat_g', 'total_weight_g', 'ingredients'],
       },
     },
   },
@@ -67,7 +64,17 @@ const planSchema = {
         type: 'OBJECT',
         properties: {
           department: { type: 'STRING', enum: DEPARTMENTS },
-          items: { type: 'ARRAY', items: { type: 'STRING' } },
+          items: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                name: { type: 'STRING' },
+                estimated_price_eur: { type: 'NUMBER' },
+              },
+              required: ['name', 'estimated_price_eur'],
+            },
+          },
         },
         required: ['department', 'items'],
       },
@@ -177,8 +184,11 @@ function budgetInstruction(weeklyBudgetEur: number | null, overageNote: string):
     'skupe premium namirnice (file odreska, losos, škampi, egzotično voće/orašasti plodovi u ' +
     'velikim količinama) osim povremeno. Ukus i dalje mora biti odličan (vidi uputu o okusu ispod) ' +
     '— začini/marinade su jeftini i ne utječu na budžet, jeftinija osnovna namirnica uz dobar ' +
-    `začin je i dalje ukusan obrok. Procijeni realnu cijenu svakog obroka (estimated_price_eur) po ` +
-    'hrvatskim cijenama u Konzumu/Lidlu/Kauflandu/Sparu.' +
+    'začin je i dalje ukusan obrok. Cijenu procjenjuješ samo na razini zbirne liste za kupovinu ' +
+    '(shopping_list), jedanput po stvarnoj ukupnoj količini za cijeli tjedan, nikako po obroku — ' +
+    'isti sastojak (npr. riža, ulje) koristi se u više obroka, pa cijena po obroku duplo/višestruko ' +
+    'broji istu kupljenu namirnicu i umjetno napuhuje trošak. Po hrvatskim cijenama u Konzumu/' +
+    'Lidlu/Kauflandu/Sparu.' +
     overageNote
   );
 }
@@ -224,12 +234,14 @@ ${TASTE_INSTRUCTION}
 `;
 }
 
-/** Zbroj procijenjenih cijena svih obroka u tjednom planu — izvedeno iz podataka (kao
- * isVolumeCompliant), ne pohranjeno zasebno. Koristi ga i kodna provjera budžeta i prikaz na
- * ekranu. */
-export function weeklyPlanCost(data: Pick<MealPlanData, 'days'>): number {
-  return data.days.reduce(
-    (sum, day) => sum + day.meals.reduce((daySum, meal) => daySum + (meal.estimated_price_eur ?? 0), 0),
+/** Zbroj procijenjenih cijena iz zbirne liste za kupovinu (shopping_list) — namjerno NE zbraja
+ * cijenu po obroku, jer bi isti sastojak korišten u više obroka (riža, ulje, začini...) bio
+ * naplaćen više puta i umjetno napuhao tjedni trošak. Lista za kupovinu već spaja količine istog
+ * sastojka kroz cijeli tjedan, pa je to jedino mjesto gdje je zbroj cijena stvaran. Izvedeno iz
+ * podataka (kao isVolumeCompliant), ne pohranjeno zasebno. */
+export function weeklyPlanCost(data: Pick<MealPlanData, 'shopping_list'>): number {
+  return data.shopping_list.reduce(
+    (sum, group) => sum + group.items.reduce((groupSum, item) => groupSum + (item.estimated_price_eur ?? 0), 0),
     0
   );
 }
@@ -344,7 +356,7 @@ async function generateWeeklyMealPlanAttempt(
       ? `- dani treninga ovaj tjedan (day_offset, 0=ponedjeljak..6=nedjelja): ${trainingDayOffsets.join(', ')} — na te dane rasporedi nešto veći udio ugljikohidrata (posebno u obroku prije/nakon treninga) radi energije i oporavka mišića; na dane odmora malo manje ugljikohidrata uz isti ukupni kalorijski cilj (isti princip kao kod "carb cycling")`
       : '- korisnik trenutno ne trenira / nema definiran raspored treninga ovaj tjedan';
 
-  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Za svaki obrok procijeni i ukupnu masu cijelog obroka u gramima (total_weight_g, zbroj svih sastojaka) i procijenjenu cijenu namirnica u eurima (estimated_price_eur) — oboje se stvarno provjerava u kodu, ne izmišljaj vrijednosti da "izgledaju dobro", procijeni realno. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
+  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Za svaki obrok procijeni i ukupnu masu cijelog obroka u gramima (total_weight_g, zbroj svih sastojaka) — stvarno se provjerava u kodu, ne izmišljaj vrijednost da "izgleda dobro", procijeni realno. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan — za svaku stavku u listi navedi i estimated_price_eur, procijenjenu cijenu ZA TU UKUPNU KOLIČINU za cijeli tjedan (hrvatske cijene, Konzum/Lidl/Kaufland/Spar), jedanput po sastojku, ne po obroku. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
 ${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume, selectedAllergenIds, weeklyBudgetEur, budgetOverageNote)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
@@ -440,7 +452,7 @@ export async function regenerateMeal(
     ? '- ovo je dan treninga — slobodno stavi nešto veći udio ugljikohidrata u ovaj obrok radi energije/oporavka'
     : '- ovo je dan odmora bez treninga';
 
-  const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Procijeni i ukupnu masu obroka u gramima (total_weight_g, zbroj svih sastojaka) i procijenjenu cijenu namirnica u eurima (estimated_price_eur) — oboje se stvarno provjerava u kodu. Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
+  const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Procijeni i ukupnu masu obroka u gramima (total_weight_g, zbroj svih sastojaka) — stvarno se provjerava u kodu. Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice navedene kao alergije (0 tolerancije) niti one koje korisnik ne voli.
 ${buildProfileContext(profile, dislikes, 7, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume, selectedAllergenIds, weeklyBudgetEur)}
 Odgovori isključivo JSON objektom prema shemi.`;
 

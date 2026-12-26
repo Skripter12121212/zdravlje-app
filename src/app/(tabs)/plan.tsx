@@ -283,11 +283,16 @@ export default function Plan() {
                 {plan.shopping_list.map((group) => (
                   <View key={group.department} style={{ marginBottom: 10 }}>
                     <Text style={styles.departmentTitle}>{DEPARTMENT_LABEL[group.department]}</Text>
-                    {group.items.map((item, i) => (
-                      <Text key={i} style={styles.shoppingItem}>
-                        • {item}
-                      </Text>
-                    ))}
+                    {group.items.map((item, i) => {
+                      const name = typeof item === 'string' ? item : item.name;
+                      const price = typeof item === 'string' ? null : item.estimated_price_eur;
+                      return (
+                        <Text key={i} style={styles.shoppingItem}>
+                          • {name}
+                          {price != null ? ` — ~${price.toFixed(2)} €` : ''}
+                        </Text>
+                      );
+                    })}
                   </View>
                 ))}
               </View>
@@ -319,7 +324,6 @@ export default function Plan() {
                       <Text style={styles.mealName}>{meal.name}</Text>
                       <Text style={styles.mealMeta}>
                         {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
-                        {meal.estimated_price_eur != null ? ` · ~${meal.estimated_price_eur.toFixed(2)} €` : ''}
                       </Text>
                       {mealAllergenViolations(meal, selectedAllergens).length > 0 && (
                         <Text style={styles.allergenWarning}>
