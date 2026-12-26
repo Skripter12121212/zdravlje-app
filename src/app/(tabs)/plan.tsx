@@ -318,6 +318,9 @@ export default function Plan() {
 
 function errorMessage(err: unknown): string {
   if (err instanceof MissingApiKeyError) return err.message;
+  if (err instanceof Error && err.message) {
+    return `Generiranje plana nije uspjelo: ${err.message}`;
+  }
   return 'Generiranje plana nije uspjelo. Provjeri internetsku vezu i API ključ u Profilu.';
 }
 
