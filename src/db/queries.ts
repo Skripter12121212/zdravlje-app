@@ -373,6 +373,28 @@ export async function saveMealPlan(
   );
 }
 
+/** Nazivi obroka iz zadnjih nekoliko spremljenih tjednih planova PRIJE `beforeWeekStart` — daje se
+ * AI-u pri generiranju novog plana da ne bi tjednima zaredom predlagao iste obroke bez ikakvog
+ * "pamćenja" prošlosti (svaki tjedan bi inače bio generiran potpuno neovisno o prethodnima). */
+export async function getRecentMealNames(
+  db: SQLiteDatabase,
+  beforeWeekStart: string,
+  weeksBack: number = 3
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ data: string }>(
+    'SELECT data FROM meal_plans WHERE week_start < ? ORDER BY week_start DESC LIMIT ?',
+    [beforeWeekStart, weeksBack]
+  );
+  const names = new Set<string>();
+  for (const row of rows) {
+    const data = JSON.parse(row.data) as MealPlanData;
+    for (const day of data.days) {
+      for (const meal of day.meals) names.add(meal.name);
+    }
+  }
+  return [...names];
+}
+
 // ---- Kreatin ----
 
 export async function getCreatineLogForDate(

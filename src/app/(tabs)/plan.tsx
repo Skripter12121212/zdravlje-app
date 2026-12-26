@@ -20,6 +20,7 @@ import {
   getMealPlan,
   getPantryItems,
   getProfile,
+  getRecentMealNames,
   getSetting,
   saveMealPlan,
   setSetting,
@@ -182,6 +183,7 @@ export default function Plan() {
 
     setLoading(true);
     try {
+      const recentMealNames = await getRecentMealNames(db, weekStart);
       const data = await generateWeeklyMealPlan(
         db,
         profile,
@@ -195,7 +197,8 @@ export default function Plan() {
         selectedAllergens,
         weeklyBudgetEur,
         pantryItems,
-        mealPrepDays
+        mealPrepDays,
+        recentMealNames
       );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
@@ -211,6 +214,7 @@ export default function Plan() {
     const key = `${dayOffset}-${mealIndex}`;
     setSwapping(key);
     try {
+      const recentMealNames = await getRecentMealNames(db, weekStart);
       const replacement = await regenerateMealChecked(
         db,
         profile,
@@ -224,7 +228,8 @@ export default function Plan() {
         foodVolume,
         selectedAllergens,
         weeklyBudgetEur,
-        pantryItems
+        pantryItems,
+        recentMealNames
       );
       const updated: MealPlanData = {
         ...plan,
