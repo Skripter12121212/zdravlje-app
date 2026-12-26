@@ -378,6 +378,8 @@ export interface PlannedMeal {
    * provjeru energetske gustoće (vidi FOOD_VOLUME_MAX_DENSITY u mealPlanAi.ts), ne samo brojke. */
   total_weight_g: number;
   ingredients: PlannedIngredient[];
+  /** Kratke upute za pripremu korak po korak (hrvatski) — prikazuje se korisniku uz sastojke. */
+  recipe: string;
 }
 
 export interface PlannedDay {

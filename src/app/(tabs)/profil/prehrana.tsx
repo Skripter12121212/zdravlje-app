@@ -3,8 +3,8 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addPantryItem, deletePantryItem, getPantryItems, getSetting, setSetting } from '@/db/queries';
-import { formatDateHr, monthStartStr, todayStr } from '@/lib/date';
+import { getSetting, setSetting } from '@/db/queries';
+import { formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
@@ -16,10 +16,8 @@ import {
   FOOD_VOLUME_LABEL,
   FOOD_VOLUME_LEVELS,
   toWeeklyBudgetEur,
-  WEEKS_PER_MONTH,
   type BudgetPeriod,
   type FoodVolumeLevel,
-  type PantryItem,
 } from '@/lib/types';
 
 export default function PrehranaPostavkeScreen() {
@@ -34,10 +32,6 @@ export default function PrehranaPostavkeScreen() {
   const [aiSaved, setAiSaved] = useState(false);
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
-  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
-  const [newPantryName, setNewPantryName] = useState('');
-  const [newPantryQty, setNewPantryQty] = useState('');
-  const [newPantryPrice, setNewPantryPrice] = useState('');
 
   const load = useCallback(async () => {
     setApiKey((await getSetting(db, 'gemini_api_key')) ?? '');
@@ -51,7 +45,6 @@ export default function PrehranaPostavkeScreen() {
     setBudgetAmount((await getSetting(db, 'budget_amount_eur')) ?? '');
     setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
-    setPantryItems(await getPantryItems(db));
   }, [db]);
 
   useFocusEffect(
@@ -80,26 +73,6 @@ export default function PrehranaPostavkeScreen() {
     setTimeout(() => setAiSaved(false), 2000);
   };
 
-  const addPantry = async () => {
-    const price = parseFloat(newPantryPrice.replace(',', '.'));
-    if (!newPantryName.trim() || !newPantryQty.trim() || !Number.isFinite(price) || price < 0) return;
-    await addPantryItem(db, {
-      name: newPantryName.trim(),
-      qty: newPantryQty.trim(),
-      price_eur: price,
-      purchased_date: todayStr(),
-    });
-    setNewPantryName('');
-    setNewPantryQty('');
-    setNewPantryPrice('');
-    setPantryItems(await getPantryItems(db));
-  };
-
-  const removePantry = async (id: number) => {
-    await deletePantryItem(db, id);
-    setPantryItems(await getPantryItems(db));
-  };
-
   async function handleToggleCreatineEnabled() {
     if (creatineEnabled) {
       await setSetting(db, 'creatine_enabled', '0');
@@ -116,18 +89,6 @@ export default function PrehranaPostavkeScreen() {
       setCreatineEnabled(true);
     }
   }
-
-  const monthStart = monthStartStr();
-  const monthSpend = pantryItems
-    .filter((p) => p.purchased_date >= monthStart)
-    .reduce((sum, p) => sum + p.price_eur, 0);
-  const budgetAmountNum = parseFloat(budgetAmount.replace(',', '.'));
-  const monthlyBudgetEur =
-    Number.isFinite(budgetAmountNum) && budgetAmountNum > 0
-      ? budgetPeriod === 'mjesecno'
-        ? budgetAmountNum
-        : budgetAmountNum * WEEKS_PER_MONTH
-      : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -224,7 +185,8 @@ export default function PrehranaPostavkeScreen() {
             Cilj je i dalje što ukusnija hrana, ali uz jeftinije namirnice (riža, jaja, piletinska
             bedra, sezonsko povrće...) umjesto skupih. Ako plan ipak prijeđe budžet, app ga jednom
             automatski pokuša ponovno jeftinije — procjena cijene je gruba (hrvatske cijene), ne
-            stvarni račun.
+            stvarni račun. Zalihu namirnica koje si stvarno kupio upisuješ na ekranu Plan (gumb
+            &bdquo;Zaliha namirnica&ldquo; na vrhu), ne ovdje.
           </Text>
           <View style={[styles.segmented, { marginTop: 8 }]}>
             {BUDGET_PERIODS.map((opt) => (
@@ -256,71 +218,6 @@ export default function PrehranaPostavkeScreen() {
 
           <TouchableOpacity style={styles.saveBtn} onPress={saveAiSettings}>
             <Text style={styles.saveBtnText}>{aiSaved ? 'Spremljeno ✓' : 'Spremi AI postavke'}</Text>
-          </TouchableOpacity>
-        </Card>
-
-        <Card>
-          <CardHeader icon="basket-outline" title="Zaliha namirnica" />
-          <Text style={styles.helperText}>
-            Upiši što si stvarno kupio (npr. na veliko u Metrou/Staniću) — AI pri sljedećem
-            generiranju plana prioritetno koristi ovo umjesto da predlaže novu kupovinu istog.
-            Količina se NE miče automatski kad pojedeš obrok — ti ručno obrišeš stavku kad je
-            potrošiš.
-          </Text>
-          {pantryItems.length > 0 && (
-            <View style={{ marginTop: 10, gap: 6 }}>
-              {pantryItems.map((item) => (
-                <View key={item.id} style={styles.pantryRow}>
-                  <Text style={styles.pantryText}>
-                    • {item.name} — {item.qty} — {item.price_eur.toFixed(2)} € ({formatDateHr(item.purchased_date)})
-                  </Text>
-                  <TouchableOpacity onPress={() => removePantry(item.id)}>
-                    <Text style={styles.pantryDelete}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          )}
-          {monthlyBudgetEur != null && (
-            <Text style={[styles.helperText, { marginTop: 10 }]}>
-              Ovaj mjesec potrošeno na zalihu: {monthSpend.toFixed(2)} € / mjesečni budžet{' '}
-              {monthlyBudgetEur.toFixed(2)} € — preostalo{' '}
-              <Text style={monthlyBudgetEur - monthSpend < 0 ? styles.budgetOver : undefined}>
-                {(monthlyBudgetEur - monthSpend).toFixed(2)} €
-              </Text>
-              {' '}(ne uključuje tjedne kvarljive namirnice iz plana obroka).
-            </Text>
-          )}
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Dodaj novu stavku</Text>
-          <TextInput
-            importantForAutofill="no"
-            style={styles.input}
-            value={newPantryName}
-            onChangeText={setNewPantryName}
-            placeholder="Naziv (npr. Piletinska prsa)"
-            placeholderTextColor={colors.textSecondary}
-          />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <TextInput
-              importantForAutofill="no"
-              style={[styles.input, { flex: 1 }]}
-              value={newPantryQty}
-              onChangeText={setNewPantryQty}
-              placeholder="Količina (npr. 3 kg)"
-              placeholderTextColor={colors.textSecondary}
-            />
-            <TextInput
-              importantForAutofill="no"
-              style={[styles.input, { flex: 1 }]}
-              value={newPantryPrice}
-              onChangeText={setNewPantryPrice}
-              placeholder="Cijena (€)"
-              placeholderTextColor={colors.textSecondary}
-              keyboardType="decimal-pad"
-            />
-          </View>
-          <TouchableOpacity style={styles.saveBtn} onPress={addPantry}>
-            <Text style={styles.saveBtnText}>Dodaj na zalihu</Text>
           </TouchableOpacity>
         </Card>
 
@@ -399,8 +296,4 @@ const styles = StyleSheet.create({
   saveBtnText: { color: colors.primary, fontWeight: '700' },
   disableBtn: { backgroundColor: colors.warningTint },
   disableBtnText: { color: colors.danger },
-  pantryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  pantryText: { color: colors.textPrimary, fontSize: 12, flex: 1 },
-  pantryDelete: { color: colors.danger, fontSize: 14, fontWeight: '700', paddingHorizontal: 6 },
-  budgetOver: { color: colors.danger, fontWeight: '700' },
 });
