@@ -299,6 +299,11 @@ export const ALLERGENS: Allergen[] = [
     label: 'Mekušci (dagnje, kamenice, lignje, hobotnica...)',
     keywords: ['mekusc', 'mekušc', 'dagnj', 'kamenic', 'lignj', 'hobotnic', 'sipa', 'sipe', 'puz', 'puž'],
   },
+  {
+    id: 'rajcica',
+    label: 'Rajčica',
+    keywords: ['rajcic', 'paradajz', 'pelat', 'pasat', 'kecap', 'ketchup'],
+  },
 ];
 
 /**
