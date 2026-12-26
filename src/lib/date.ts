@@ -55,3 +55,8 @@ export function dayOffsetInWeek(dateStr: string): number {
   const date = new Date(y, m - 1, d);
   return (date.getDay() + 6) % 7;
 }
+
+/** Vraća prvi dan kalendarskog mjeseca kojem pripada dani datum (ili danas ako nije zadan). */
+export function monthStartStr(dateStr: string = todayStr()): string {
+  return `${dateStr.slice(0, 7)}-01`;
+}

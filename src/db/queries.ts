@@ -9,6 +9,7 @@ import type {
   MealPlan,
   MealPlanData,
   MealType,
+  PantryItem,
   Profile,
   WorkoutSet,
 } from '@/lib/types';
@@ -499,6 +500,36 @@ export async function getRecentCoreCircuitLogs(
     'SELECT date, tier, rating FROM core_circuit_logs ORDER BY date DESC, id DESC LIMIT ?',
     [limit]
   );
+}
+
+// ---- Zaliha namirnica ----
+
+export async function addPantryItem(
+  db: SQLiteDatabase,
+  item: { name: string; qty: string; price_eur: number; purchased_date: string }
+): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO pantry_items (name, qty, price_eur, purchased_date, created_at) VALUES (?, ?, ?, ?, ?)',
+    [item.name, item.qty, item.price_eur, item.purchased_date, nowIso()]
+  );
+}
+
+export async function getPantryItems(db: SQLiteDatabase): Promise<PantryItem[]> {
+  return db.getAllAsync<PantryItem>('SELECT * FROM pantry_items ORDER BY purchased_date DESC, id DESC');
+}
+
+export async function deletePantryItem(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM pantry_items WHERE id = ?', [id]);
+}
+
+/** Zbroj cijena namirnica kupljenih od monthStart nadalje — koristi se za "koliko mjesečnog
+ * budžeta je već potrošeno na zalihu" (vidi profil/prehrana.tsx). */
+export async function getPantrySpendSince(db: SQLiteDatabase, monthStart: string): Promise<number> {
+  const row = await db.getFirstAsync<{ total: number | null }>(
+    'SELECT SUM(price_eur) as total FROM pantry_items WHERE purchased_date >= ?',
+    [monthStart]
+  );
+  return row?.total ?? 0;
 }
 
 // ---- Aktivnost / motivacija ----

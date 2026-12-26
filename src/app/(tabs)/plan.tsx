@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getMealPlan, getProfile, getSetting, saveMealPlan, setSetting } from '@/db/queries';
+import { getMealPlan, getPantryItems, getProfile, getSetting, saveMealPlan, setSetting } from '@/db/queries';
 import { weekStartStr, formatDateHr, addDays } from '@/lib/date';
 import {
   generateWeeklyMealPlan,
@@ -39,6 +39,7 @@ import {
   type FoodVolumeLevel,
   type MealPlanData,
   type MealType,
+  type PantryItem,
   type Profile,
   type ShoppingListGroup,
 } from '@/lib/types';
@@ -59,6 +60,8 @@ export default function Plan() {
   const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
   const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
   const [weeklyBudgetEur, setWeeklyBudgetEur] = useState<number | null>(null);
+  const [mealPrepDays, setMealPrepDays] = useState(0);
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
 
   const weekStart = weekStartStr();
 
@@ -80,8 +83,11 @@ export default function Plan() {
     );
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
     if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
+    const savedMealPrepDays = await getSetting(db, 'meal_prep_batch_days');
+    setMealPrepDays(savedMealPrepDays ? parseInt(savedMealPrepDays, 10) : 0);
     const equipmentRaw = await getSetting(db, 'kitchen_equipment');
     setKitchenEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
+    setPantryItems(await getPantryItems(db));
     const existing = await getMealPlan(db, weekStart);
     setPlan(existing?.data ?? null);
 
@@ -136,6 +142,7 @@ export default function Plan() {
     if (!profile) return;
     await setSetting(db, 'prep_days_per_week', String(prepDays));
     await setSetting(db, 'kitchen_equipment', JSON.stringify(kitchenEquipment));
+    await setSetting(db, 'meal_prep_batch_days', String(mealPrepDays));
 
     setLoading(true);
     try {
@@ -150,7 +157,9 @@ export default function Plan() {
         trainingDayOffsets,
         foodVolume,
         selectedAllergens,
-        weeklyBudgetEur
+        weeklyBudgetEur,
+        pantryItems,
+        mealPrepDays
       );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
@@ -178,7 +187,8 @@ export default function Plan() {
         trainingDayOffsets.includes(dayOffset),
         foodVolume,
         selectedAllergens,
-        weeklyBudgetEur
+        weeklyBudgetEur,
+        pantryItems
       );
       const updated: MealPlanData = {
         ...plan,
@@ -237,6 +247,29 @@ export default function Plan() {
             <TouchableOpacity
               style={styles.stepperBtn}
               onPress={() => setPrepDays((d) => Math.min(7, d + 1))}
+            >
+              <Text style={styles.stepperBtnText}>+</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+            Meal-prep: isti obrok ponovi {mealPrepDays > 1 ? `${mealPrepDays} dana zaredom` : 'isključeno'}
+          </Text>
+          <Text style={styles.helperText}>
+            Umjesto da svaki dan kuhaš nešto drugo, skuhaj jedan glavni obrok u većoj količini i jedi
+            ga nepromijenjen kroz nekoliko uzastopnih dana.
+          </Text>
+          <View style={styles.stepperRow}>
+            <TouchableOpacity
+              style={styles.stepperBtn}
+              onPress={() => setMealPrepDays((d) => Math.max(0, d - 1))}
+            >
+              <Text style={styles.stepperBtnText}>−</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepperValue}>{mealPrepDays}</Text>
+            <TouchableOpacity
+              style={styles.stepperBtn}
+              onPress={() => setMealPrepDays((d) => Math.min(5, d + 1))}
             >
               <Text style={styles.stepperBtnText}>+</Text>
             </TouchableOpacity>

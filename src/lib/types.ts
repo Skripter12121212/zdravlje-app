@@ -417,6 +417,25 @@ export interface MealPlan {
   created_at: string;
 }
 
+/**
+ * Stvarna namirnica koju je korisnik kupio (npr. na veliko u Metrou/Staniću) i ručno upisao —
+ * količina i cijena su stvarne, ne AI procjena. Koristi se dvojako: (1) AI pri generiranju plana
+ * dobije uvid što je već na zalihi pa to prioritetno koristi umjesto da predlaže novu kupovinu
+ * istog (vidi pantryContext u mealPlanAi.ts), (2) zbroj cijena ovog mjeseca se oduzima od
+ * mjesečnog budžeta za namirnice da korisnik vidi koliko mu je još ostalo. Namjerno NEMA
+ * automatskog oduzimanja količine kad se obrok "pojede" — slobodan tekst AI-generiranih naziva
+ * sastojaka (različit iz tjedna u tjedan) se ne može pouzdano uparivati, pa bi automatsko
+ * smanjivanje količine često bilo pogrešno; korisnik ručno upravlja zalihom.
+ */
+export interface PantryItem {
+  id: number;
+  name: string;
+  qty: string;
+  price_eur: number;
+  purchased_date: string;
+  created_at: string;
+}
+
 export const MEAL_TYPE_LABEL: Record<MealType, string> = {
   dorucak: 'Doručak',
   rucak: 'Ručak',
