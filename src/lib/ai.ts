@@ -2,7 +2,7 @@ import { getSetting } from '@/db/queries';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { HOME_EQUIPMENT, type ExerciseEquipment } from '@/lib/types';
 
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.5-flash-lite';
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
 export class MissingApiKeyError extends Error {
