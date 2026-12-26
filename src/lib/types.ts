@@ -186,6 +186,21 @@ export const MEASUREMENT_LABEL: Record<MeasurementField, string> = {
   neck_cm: 'Vrat',
 };
 
+/**
+ * Preferirana količina/volumen hrane kod istog kalorijskog i proteinskog cilja — ne mijenja
+ * brojke, samo bira namirnice manje/veće energetske gustoće (i više/manje vlakana) tako da
+ * obrok djeluje manje ili više zasitno po istom broju kalorija (vidi "volumetrics" pristup,
+ * Rolls i sur. — sitost ovisi puno o volumenu/vlaknima/vodi u hrani, ne samo o kalorijama).
+ */
+export const FOOD_VOLUME_LEVELS = ['malo', 'srednje', 'puno'] as const;
+export type FoodVolumeLevel = (typeof FOOD_VOLUME_LEVELS)[number];
+
+export const FOOD_VOLUME_LABEL: Record<FoodVolumeLevel, string> = {
+  malo: 'Malo (gušći, kompaktniji obroci)',
+  srednje: 'Srednje (uobičajeno)',
+  puno: 'Puno (veliki, zasitni obroci)',
+};
+
 export type MealType = 'dorucak' | 'rucak' | 'vecera' | 'uzina';
 export type StoreDepartment =
   | 'voce_povrce'

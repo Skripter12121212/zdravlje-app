@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getSetting, setSetting } from '@/db/queries';
 import { formatDateHr, todayStr } from '@/lib/date';
@@ -9,11 +9,13 @@ import { cancelCreatineReminders } from '@/lib/notifications';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
+import { FOOD_VOLUME_LABEL, FOOD_VOLUME_LEVELS, type FoodVolumeLevel } from '@/lib/types';
 
 export default function PrehranaPostavkeScreen() {
   const db = useSQLiteContext();
   const [apiKey, setApiKey] = useState('');
   const [dislikes, setDislikes] = useState('');
+  const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
   const [aiSaved, setAiSaved] = useState(false);
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
@@ -21,6 +23,8 @@ export default function PrehranaPostavkeScreen() {
   const load = useCallback(async () => {
     setApiKey((await getSetting(db, 'gemini_api_key')) ?? '');
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
+    const volumeRaw = await getSetting(db, 'food_volume_preference');
+    setFoodVolume((volumeRaw as FoodVolumeLevel) || 'srednje');
     setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
   }, [db]);
@@ -34,6 +38,7 @@ export default function PrehranaPostavkeScreen() {
   const saveAiSettings = async () => {
     await setSetting(db, 'gemini_api_key', apiKey.trim());
     await setSetting(db, 'dislikes', dislikes.trim());
+    await setSetting(db, 'food_volume_preference', foodVolume);
     setAiSaved(true);
     setTimeout(() => setAiSaved(false), 2000);
   };
@@ -86,6 +91,25 @@ export default function PrehranaPostavkeScreen() {
             placeholderTextColor={colors.textSecondary}
             multiline
           />
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Koliko količinski voliš jesti</Text>
+          <Text style={styles.helperText}>
+            Ne mijenja kalorije ni proteine — samo bira namirnice manje ili veće zasitnosti (volumen,
+            vlakna) tako da isti broj kalorija djeluje manje ili više obilno na tanjuru.
+          </Text>
+          <View style={[styles.segmented, { marginTop: 8 }]}>
+            {FOOD_VOLUME_LEVELS.map((opt) => (
+              <TouchableOpacity
+                key={opt}
+                style={[styles.segment, foodVolume === opt && styles.segmentActive]}
+                onPress={() => setFoodVolume(opt)}
+              >
+                <Text style={[styles.segmentText, foodVolume === opt && styles.segmentTextActive]}>
+                  {FOOD_VOLUME_LABEL[opt]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <TouchableOpacity style={styles.saveBtn} onPress={saveAiSettings}>
             <Text style={styles.saveBtnText}>{aiSaved ? 'Spremljeno ✓' : 'Spremi AI postavke'}</Text>
           </TouchableOpacity>
@@ -129,6 +153,20 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   multiline: { minHeight: 60, textAlignVertical: 'top' },
+  segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  segment: {
+    flex: 1,
+    minWidth: 100,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    backgroundColor: colors.card,
+  },
+  segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  segmentText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500', textAlign: 'center' },
+  segmentTextActive: { color: '#fff' },
   saveBtn: {
     backgroundColor: colors.primaryTint,
     borderRadius: 10,

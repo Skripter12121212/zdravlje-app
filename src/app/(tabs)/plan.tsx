@@ -24,6 +24,7 @@ import {
   KITCHEN_EQUIPMENT,
   KITCHEN_EQUIPMENT_LABEL,
   MEAL_TYPE_LABEL,
+  type FoodVolumeLevel,
   type MealPlanData,
   type MealType,
   type Profile,
@@ -42,6 +43,7 @@ export default function Plan() {
   const [dietBreakActive, setDietBreakActive] = useState(false);
   const [effectiveCalorieTarget, setEffectiveCalorieTarget] = useState<number | null>(null);
   const [trainingDayOffsets, setTrainingDayOffsets] = useState<number[]>([]);
+  const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
 
   const weekStart = weekStartStr();
 
@@ -49,6 +51,8 @@ export default function Plan() {
     const p = await getProfile(db);
     setProfile(p);
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
+    const volumeRaw = await getSetting(db, 'food_volume_preference');
+    setFoodVolume((volumeRaw as FoodVolumeLevel) || 'srednje');
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
     if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
     const equipmentRaw = await getSetting(db, 'kitchen_equipment');
@@ -118,7 +122,8 @@ export default function Plan() {
         kitchenEquipment,
         effectiveCalorieTarget ?? profile.calorie_target,
         dietBreakActive,
-        trainingDayOffsets
+        trainingDayOffsets,
+        foodVolume
       );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
@@ -143,7 +148,8 @@ export default function Plan() {
         kitchenEquipment,
         effectiveCalorieTarget ?? profile.calorie_target,
         dietBreakActive,
-        trainingDayOffsets.includes(dayOffset)
+        trainingDayOffsets.includes(dayOffset),
+        foodVolume
       );
       const updated: MealPlanData = {
         ...plan,
