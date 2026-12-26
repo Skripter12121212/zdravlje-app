@@ -82,6 +82,7 @@ export default function Plan() {
   const [newPantryPrice, setNewPantryPrice] = useState('');
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const weekStart = weekStartStr(selectedDate);
   const dayOffset = dayOffsetInWeek(selectedDate);
@@ -304,76 +305,87 @@ export default function Plan() {
               procjena, ne stvarna cijena)
             </Text>
           )}
-          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
-            Koliko dana ovaj tjedan imaš vremena kuhati: {prepDays}
-          </Text>
-          <View style={styles.stepperRow}>
-            <TouchableOpacity
-              style={styles.stepperBtn}
-              onPress={() => setPrepDays((d) => Math.max(0, d - 1))}
-            >
-              <Text style={styles.stepperBtnText}>−</Text>
-            </TouchableOpacity>
-            <Text style={styles.stepperValue}>{prepDays}</Text>
-            <TouchableOpacity
-              style={styles.stepperBtn}
-              onPress={() => setPrepDays((d) => Math.min(7, d + 1))}
-            >
-              <Text style={styles.stepperBtnText}>+</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
-            Meal-prep: isti obrok ponovi {mealPrepDays > 1 ? `${mealPrepDays} dana zaredom` : 'isključeno'}
-          </Text>
-          <Text style={styles.helperText}>
-            Umjesto da svaki dan kuhaš nešto drugo, skuhaj jedan glavni obrok u većoj količini i jedi
-            ga nepromijenjen kroz nekoliko uzastopnih dana.
-          </Text>
-          <View style={styles.stepperRow}>
-            <TouchableOpacity
-              style={styles.stepperBtn}
-              onPress={() => setMealPrepDays((d) => Math.max(0, d - 1))}
-            >
-              <Text style={styles.stepperBtnText}>−</Text>
-            </TouchableOpacity>
-            <Text style={styles.stepperValue}>{mealPrepDays}</Text>
-            <TouchableOpacity
-              style={styles.stepperBtn}
-              onPress={() => setMealPrepDays((d) => Math.min(5, d + 1))}
-            >
-              <Text style={styles.stepperBtnText}>+</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Oprema za kuhanje koju imaš kod kuće</Text>
-          <View style={styles.chipRow}>
-            {KITCHEN_EQUIPMENT.map((item) => {
-              const active = kitchenEquipment.includes(item);
-              return (
-                <TouchableOpacity
-                  key={item}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => toggleKitchenEquipment(item)}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {KITCHEN_EQUIPMENT_LABEL[item]}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <TouchableOpacity style={styles.generateBtn} onPress={handleGenerate} disabled={loading}>
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.generateBtnText}>
-                {plan ? 'Generiraj novi plan za ovaj tjedan' : 'Generiraj tjedni plan'}
-              </Text>
-            )}
-          </TouchableOpacity>
         </View>
+
+        <TouchableOpacity style={styles.panelToggle} onPress={() => setShowSettings((v) => !v)}>
+          <Text style={styles.panelToggleText}>
+            {showSettings ? '⚙️ Sakrij postavke plana' : '⚙️ Postavke plana i generiranje'}
+          </Text>
+        </TouchableOpacity>
+
+        {(showSettings || !plan) && (
+          <View style={styles.card}>
+            <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
+              Koliko dana ovaj tjedan imaš vremena kuhati: {prepDays}
+            </Text>
+            <View style={styles.stepperRow}>
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => setPrepDays((d) => Math.max(0, d - 1))}
+              >
+                <Text style={styles.stepperBtnText}>−</Text>
+              </TouchableOpacity>
+              <Text style={styles.stepperValue}>{prepDays}</Text>
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => setPrepDays((d) => Math.min(7, d + 1))}
+              >
+                <Text style={styles.stepperBtnText}>+</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+              Meal-prep: isti obrok ponovi {mealPrepDays > 1 ? `${mealPrepDays} dana zaredom` : 'isključeno'}
+            </Text>
+            <Text style={styles.helperText}>
+              Umjesto da svaki dan kuhaš nešto drugo, skuhaj jedan glavni obrok u većoj količini i jedi
+              ga nepromijenjen kroz nekoliko uzastopnih dana.
+            </Text>
+            <View style={styles.stepperRow}>
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => setMealPrepDays((d) => Math.max(0, d - 1))}
+              >
+                <Text style={styles.stepperBtnText}>−</Text>
+              </TouchableOpacity>
+              <Text style={styles.stepperValue}>{mealPrepDays}</Text>
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => setMealPrepDays((d) => Math.min(5, d + 1))}
+              >
+                <Text style={styles.stepperBtnText}>+</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Oprema za kuhanje koju imaš kod kuće</Text>
+            <View style={styles.chipRow}>
+              {KITCHEN_EQUIPMENT.map((item) => {
+                const active = kitchenEquipment.includes(item);
+                return (
+                  <TouchableOpacity
+                    key={item}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => toggleKitchenEquipment(item)}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {KITCHEN_EQUIPMENT_LABEL[item]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity style={styles.generateBtn} onPress={handleGenerate} disabled={loading}>
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.generateBtnText}>
+                  {plan ? 'Generiraj novi plan za ovaj tjedan' : 'Generiraj tjedni plan'}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
 
         <TouchableOpacity style={styles.panelToggle} onPress={() => setShowPantry((v) => !v)}>
           <Text style={styles.panelToggleText}>
