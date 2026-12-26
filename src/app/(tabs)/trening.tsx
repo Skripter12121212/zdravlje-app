@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addCoreCircuitLog,
   addSet,
+  getCategoryPhotos,
   getExerciseHistory,
   getExerciseIdsTrainedInRange,
   getExercises,
@@ -56,6 +57,10 @@ import {
   rankSubstitutes,
 } from '@/lib/split';
 import type { Exercise, Profile, WorkoutSet } from '@/lib/types';
+import { colors } from '@/lib/theme';
+import { CategoryPhoto } from '@/components/CategoryPhoto';
+import { exercisePhotoCategoryId } from '@/lib/exercisePhotoCategories';
+import { pickCategoryPhoto } from '@/lib/categoryPhotos';
 
 export default function Trening() {
   const db = useSQLiteContext();
@@ -87,6 +92,7 @@ export default function Trening() {
   const [deloadWeekStart, setDeloadWeekStart] = useState<string | null>(null);
   const [deloadPromptVisible, setDeloadPromptVisible] = useState(false);
   const [sleepHoursToday, setSleepHoursToday] = useState<number | null>(null);
+  const [categoryPhotos, setCategoryPhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (restSecondsLeft === null || restSecondsLeft <= 0) return undefined;
@@ -103,6 +109,7 @@ export default function Trening() {
     const [p, ex] = await Promise.all([getProfile(db), getExercises(db)]);
     setProfile(p);
     setExercises(ex);
+    setCategoryPhotos(await getCategoryPhotos(db));
 
     const subsRaw = await getSetting(db, `subs_${date}`);
     setSubstitutions(subsRaw ? JSON.parse(subsRaw) : {});
@@ -156,6 +163,11 @@ export default function Trening() {
       setDeloadPromptVisible(false);
     }
   }, [db, date, isToday]);
+
+  async function handlePickCategoryPhoto(categoryId: string) {
+    const uri = await pickCategoryPhoto(db, categoryId);
+    if (uri) setCategoryPhotos((prev) => ({ ...prev, [categoryId]: uri }));
+  }
 
   async function handleDeloadDecision(accept: boolean) {
     const weekStart = weekStartStr(date);
@@ -298,7 +310,7 @@ export default function Trening() {
       <KeyboardAvoidingView style={styles.flex} behavior="height">
         <View style={styles.header}>
           <TouchableOpacity style={styles.backRow} onPress={() => setSelected(null)}>
-            <Ionicons name="chevron-back" size={20} color="#2E7D5B" />
+            <Ionicons name="chevron-back" size={20} color={colors.primary} />
             <Text style={styles.backText}>Natrag na raspored</Text>
           </TouchableOpacity>
           <Text style={styles.exerciseTitle}>{selected.name}</Text>
@@ -362,7 +374,7 @@ export default function Trening() {
         {hasExerciseDemo(selected.name) ? (
           <>
             <TouchableOpacity style={styles.howToBtn} onPress={() => setShowDemo((v) => !v)}>
-              <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
+              <Ionicons name="play-circle-outline" size={18} color={colors.primary} />
               <Text style={styles.howToBtnText}>
                 {showDemo ? 'Sakrij ispravnu tehniku' : 'Pogledaj ispravnu tehniku'}
               </Text>
@@ -371,7 +383,7 @@ export default function Trening() {
           </>
         ) : (
           <TouchableOpacity style={styles.howToBtn} onPress={() => openFormVideo(selected.name)}>
-            <Ionicons name="play-circle-outline" size={18} color="#2E7D5B" />
+            <Ionicons name="play-circle-outline" size={18} color={colors.primary} />
             <Text style={styles.howToBtnText}>Kako se pravilno radi (video)</Text>
           </TouchableOpacity>
         )}
@@ -412,7 +424,7 @@ export default function Trening() {
                 if (isLocked) {
                   return (
                     <View key={`locked-${i}`} style={styles.setSlotLocked}>
-                      <Ionicons name="lock-closed-outline" size={14} color="#A6B5AC" />
+                      <Ionicons name="lock-closed-outline" size={14} color={colors.textSecondary} />
                       <Text style={styles.setSlotLockedText}>Serija {setNumber}</Text>
                     </View>
                   );
@@ -516,17 +528,17 @@ export default function Trening() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <TouchableOpacity style={styles.topBackRow} onPress={() => router.navigate('/')}>
-        <Ionicons name="chevron-back" size={20} color="#2E7D5B" />
+        <Ionicons name="chevron-back" size={20} color={colors.primary} />
         <Text style={styles.backText}>Natrag na Početnu</Text>
       </TouchableOpacity>
 
       <View style={styles.dayNav}>
         <TouchableOpacity onPress={() => setDate((d) => addDays(d, -1))}>
-          <Ionicons name="chevron-back" size={22} color="#2E7D5B" />
+          <Ionicons name="chevron-back" size={22} color={colors.primary} />
         </TouchableOpacity>
         <Text style={styles.dayLabel}>{dayLabelHr(date)}</Text>
         <TouchableOpacity onPress={() => setDate((d) => addDays(d, 1))}>
-          <Ionicons name="chevron-forward" size={22} color="#2E7D5B" />
+          <Ionicons name="chevron-forward" size={22} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -594,8 +606,16 @@ export default function Trening() {
           const doneSets = sessionSets.filter((s) => s.exercise_id === item.id).length;
           const baseTargetSets = getTargetSets(focusGroups.includes(item.muscle_group));
           const targetSets = isDeloadActive ? applyDeloadToSets(baseTargetSets) : baseTargetSets;
+          const photoCategoryId = exercisePhotoCategoryId(item.name);
           return (
             <View style={styles.planRow}>
+              <CategoryPhoto
+                uri={categoryPhotos[photoCategoryId]}
+                icon="barbell"
+                label={item.name}
+                size={48}
+                onPress={() => handlePickCategoryPhoto(photoCategoryId)}
+              />
               <TouchableOpacity style={styles.planRowMain} onPress={() => { setSelected(item); setShowDemo(false); }}>
                 <Text style={styles.planRowText}>{item.name}</Text>
                 <Text style={styles.planRowMeta}>
@@ -621,10 +641,19 @@ export default function Trening() {
               .filter((e) => !assigned.find((a) => a.id === e.id))
               .map((ex) => (
                 <TouchableOpacity key={ex.id} style={styles.doneRow} onPress={() => { setSelected(ex); setShowDemo(false); }}>
-                  <Text style={styles.doneRowText}>{ex.name}</Text>
-                  <Text style={styles.doneRowMeta}>
-                    {sessionSets.filter((s) => s.exercise_id === ex.id).length} serija
-                  </Text>
+                  <CategoryPhoto
+                    uri={categoryPhotos[exercisePhotoCategoryId(ex.name)]}
+                    icon="barbell"
+                    label={ex.name}
+                    size={40}
+                    editable={false}
+                  />
+                  <View style={styles.planRowMain}>
+                    <Text style={styles.doneRowText}>{ex.name}</Text>
+                    <Text style={styles.doneRowMeta}>
+                      {sessionSets.filter((s) => s.exercise_id === ex.id).length} serija
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               ))}
             {hasCoreCircuit && isToday && (
@@ -668,10 +697,19 @@ export default function Trening() {
                   setPickerOpen(false);
                 }}
               >
-                <Text style={styles.exerciseName}>{item.name}</Text>
-                <Text style={styles.exerciseMeta}>
-                  {item.muscle_group} · {item.min_reps}-{item.max_reps} {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
-                </Text>
+                <CategoryPhoto
+                  uri={categoryPhotos[exercisePhotoCategoryId(item.name)]}
+                  icon="barbell"
+                  label={item.name}
+                  size={40}
+                  editable={false}
+                />
+                <View style={styles.planRowMain}>
+                  <Text style={styles.exerciseName}>{item.name}</Text>
+                  <Text style={styles.exerciseMeta}>
+                    {item.muscle_group} · {item.min_reps}-{item.max_reps} {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
+                  </Text>
+                </View>
               </TouchableOpacity>
             )}
           />
@@ -741,10 +779,19 @@ export default function Trening() {
                 style={styles.exerciseRow}
                 onPress={() => subsModalFor && handleSubstitute(subsModalFor, item)}
               >
+                <CategoryPhoto
+                  uri={categoryPhotos[exercisePhotoCategoryId(item.name)]}
+                  icon="barbell"
+                  label={item.name}
+                  size={40}
+                  editable={false}
+                />
+                <View style={styles.planRowMain}>
                 <Text style={styles.exerciseName}>{item.name}</Text>
                 <Text style={styles.exerciseMeta}>
                   {item.muscle_group} · {item.min_reps}-{item.max_reps} {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
                 </Text>
+                </View>
               </TouchableOpacity>
             )}
           />
@@ -765,7 +812,7 @@ export default function Trening() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   header: { padding: 20, paddingBottom: 10 },
   backRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
@@ -775,8 +822,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
   },
-  backText: { color: '#2E7D5B', fontWeight: '700', marginLeft: 4 },
-  exerciseTitle: { fontSize: 20, fontWeight: '800', color: '#1C2B23' },
+  backText: { color: colors.primary, fontWeight: '700', marginLeft: 4 },
+  exerciseTitle: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
   dayNav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -784,30 +831,30 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingVertical: 14,
   },
-  dayLabel: { fontSize: 16, fontWeight: '700', color: '#1C2B23', minWidth: 110, textAlign: 'center' },
+  dayLabel: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, minWidth: 110, textAlign: 'center' },
   splitHeader: { paddingHorizontal: 20, marginBottom: 8 },
-  splitTitle: { fontSize: 14, fontWeight: '700', color: '#4F6A5C' },
-  pickerBtnText: { fontSize: 16, fontWeight: '700', color: '#1C2B23' },
+  splitTitle: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
+  pickerBtnText: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
   suggestionBox: {
     marginHorizontal: 20,
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     borderRadius: 12,
     padding: 14,
     marginBottom: 10,
   },
-  suggestionWarn: { backgroundColor: '#FBEEE6' },
-  suggestionTitle: { fontSize: 12, color: '#4F6A5C', fontWeight: '700' },
-  suggestionValue: { fontSize: 18, fontWeight: '800', color: '#1C2B23', marginTop: 2 },
-  suggestionNote: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
-  suggestionSets: { fontSize: 12, color: '#2E7D5B', fontWeight: '700', marginTop: 6 },
+  suggestionWarn: { backgroundColor: colors.warningTint },
+  suggestionTitle: { fontSize: 12, color: colors.textMuted, fontWeight: '700' },
+  suggestionValue: { fontSize: 18, fontWeight: '800', color: colors.textPrimary, marginTop: 2 },
+  suggestionNote: { fontSize: 12, color: colors.textMuted, marginTop: 4, lineHeight: 17 },
+  suggestionSets: { fontSize: 12, color: colors.primary, fontWeight: '700', marginTop: 6 },
   swapOnPlateauBtn: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
     marginTop: 10,
   },
-  swapOnPlateauBtnText: { color: '#A15C1E', fontWeight: '700', fontSize: 13 },
+  swapOnPlateauBtnText: { color: colors.warningText, fontWeight: '700', fontSize: 13 },
   howToBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -817,123 +864,129 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingVertical: 8,
   },
-  howToBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  howToBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   cuesBox: {
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     borderRadius: 12,
     padding: 14,
     marginHorizontal: 20,
     marginBottom: 12,
     gap: 4,
   },
-  cuesTitle: { color: '#1C2B23', fontWeight: '800', fontSize: 13, marginBottom: 4 },
-  cuesItem: { color: '#4F6A5C', fontSize: 13, lineHeight: 18 },
+  cuesTitle: { color: colors.textPrimary, fontWeight: '800', fontSize: 13, marginBottom: 4 },
+  cuesItem: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   warmupBox: { marginTop: 6, gap: 2 },
-  warmupTitle: { color: '#1C2B23', fontWeight: '700', fontSize: 12 },
-  warmupItem: { color: '#7A8B82', fontSize: 12 },
+  warmupTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 12 },
+  warmupItem: { color: colors.textSecondary, fontSize: 12 },
   form: { paddingHorizontal: 20, gap: 10, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 10 },
   third: { flex: 1 },
   input: {
     borderWidth: 1,
-    borderColor: '#D7E0DB',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#1C2B23',
-    backgroundColor: '#fff',
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
   },
-  addBtn: { backgroundColor: '#2E7D5B', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  addBtnText: { color: '#fff', fontWeight: '700' },
+  addBtn: { backgroundColor: colors.primary, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  addBtnText: { color: colors.dark, fontWeight: '700' },
   setSlotDone: {
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     borderRadius: 10,
     padding: 12,
   },
-  setSlotDoneText: { color: '#1C2B23', fontWeight: '700', fontSize: 14 },
+  setSlotDoneText: { color: colors.textPrimary, fontWeight: '700', fontSize: 14 },
   setSlotLocked: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     padding: 12,
   },
-  setSlotLockedText: { color: '#A6B5AC', fontWeight: '600', fontSize: 14 },
+  setSlotLockedText: { color: colors.textSecondary, fontWeight: '600', fontSize: 14 },
   setSlotActive: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#2E7D5B',
+    borderColor: colors.primary,
   },
-  setSlotActiveLabel: { color: '#1C2B23', fontWeight: '800', fontSize: 15 },
-  setSlotSuggestion: { color: '#4F6A5C', fontSize: 13, lineHeight: 18 },
+  setSlotActiveLabel: { color: colors.textPrimary, fontWeight: '800', fontSize: 15 },
+  setSlotSuggestion: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   list: { padding: 20, gap: 8 },
-  listTitle: { fontSize: 13, fontWeight: '700', color: '#4F6A5C', marginBottom: 6 },
-  empty: { textAlign: 'center', color: '#7A8B82', marginTop: 10 },
+  listTitle: { fontSize: 13, fontWeight: '700', color: colors.textMuted, marginBottom: 6 },
+  empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 10 },
   planRow: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: colors.card,
+    borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   planRowMain: { flex: 1 },
-  planRowText: { fontWeight: '700', color: '#1C2B23', fontSize: 15 },
-  planRowMeta: { color: '#7A8B82', fontSize: 12, marginTop: 2 },
-  swapBtn: { color: '#2E7D5B', fontSize: 12, fontWeight: '700', marginLeft: 10 },
+  planRowText: { fontWeight: '700', color: colors.textPrimary, fontSize: 15 },
+  planRowMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  swapBtn: { color: colors.primary, fontSize: 12, fontWeight: '700', marginLeft: 10 },
   setRow: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 10,
     padding: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  setText: { fontSize: 14, color: '#1C2B23', fontWeight: '600' },
+  setText: { fontSize: 14, color: colors.textPrimary, fontWeight: '600' },
   doneRow: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: colors.card,
+    borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  doneRowText: { fontWeight: '700', color: '#1C2B23' },
-  doneRowMeta: { color: '#7A8B82' },
+  doneRowText: { fontWeight: '700', color: colors.textPrimary },
+  doneRowMeta: { color: colors.textSecondary },
   addOutsideBtn: { paddingVertical: 14, alignItems: 'center' },
-  addOutsideBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  addOutsideBtnText: { color: colors.primary, fontWeight: '700' },
   coreCircuitBtn: {
-    backgroundColor: '#FBE4D2',
+    backgroundColor: colors.warningTint,
     borderRadius: 10,
     padding: 14,
     marginTop: 10,
   },
   deloadCard: {
-    backgroundColor: '#FBE4D2',
+    backgroundColor: colors.warningTint,
     borderRadius: 10,
     padding: 14,
     marginTop: 10,
   },
-  deloadTitle: { color: '#A15C1E', fontWeight: '800', fontSize: 14, marginBottom: 4 },
-  deloadText: { color: '#A15C1E', fontSize: 13 },
+  deloadTitle: { color: colors.warningText, fontWeight: '800', fontSize: 14, marginBottom: 4 },
+  deloadText: { color: colors.warningText, fontSize: 13 },
   deloadRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  deloadAcceptBtn: { backgroundColor: '#2E7D5B', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
-  deloadAcceptBtnText: { color: '#fff', fontWeight: '700' },
+  deloadAcceptBtn: { backgroundColor: colors.primary, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
+  deloadAcceptBtnText: { color: colors.dark, fontWeight: '700' },
   deloadDismissBtn: { paddingVertical: 10, paddingHorizontal: 14 },
-  deloadDismissBtnText: { color: '#A15C1E', fontWeight: '700' },
+  deloadDismissBtnText: { color: colors.warningText, fontWeight: '700' },
   volumeCard: {
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     borderRadius: 10,
     padding: 12,
     marginTop: 10,
   },
-  volumeTitle: { color: '#1C2B23', fontWeight: '800', fontSize: 13, marginBottom: 6 },
-  volumeRow: { color: '#4F6A5C', fontSize: 13, marginTop: 2 },
+  volumeTitle: { color: colors.textPrimary, fontWeight: '800', fontSize: 13, marginBottom: 6 },
+  volumeRow: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
   restBar: {
     marginTop: 12,
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     borderRadius: 10,
     padding: 12,
     flexDirection: 'row',
@@ -941,32 +994,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  restBarText: { color: '#1C2B23', fontWeight: '800', fontSize: 16 },
+  restBarText: { color: colors.textPrimary, fontWeight: '800', fontSize: 16 },
   restBarAdjustBtn: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.cardElevated,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  restBarAdjustText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
-  restBarSkip: { color: '#2E7D5B', fontWeight: '700' },
-  coreCircuitBtnText: { color: '#A15C1E', fontWeight: '800', fontSize: 14 },
-  coreCircuitBtnHint: { color: '#A15C1E', fontSize: 12, marginTop: 4 },
+  restBarAdjustText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
+  restBarSkip: { color: colors.primary, fontWeight: '700' },
+  coreCircuitBtnText: { color: colors.warningText, fontWeight: '800', fontSize: 14 },
+  coreCircuitBtnHint: { color: colors.warningText, fontSize: 12, marginTop: 4 },
   coreCircuitPreview: {
     borderWidth: 1,
-    borderColor: '#E4C9A8',
+    borderColor: colors.border,
     borderStyle: 'dashed',
     borderRadius: 10,
     padding: 12,
     marginTop: 10,
   },
-  coreCircuitPreviewText: { color: '#A15C1E', fontWeight: '600', fontSize: 13 },
-  modalTitle: { fontSize: 20, fontWeight: '800', padding: 20, color: '#1C2B23' },
-  exerciseRow: { paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#EEF2F0' },
-  exerciseName: { fontSize: 16, fontWeight: '700', color: '#1C2B23' },
-  exerciseMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
+  coreCircuitPreviewText: { color: colors.warningText, fontWeight: '600', fontSize: 13 },
+  modalTitle: { fontSize: 20, fontWeight: '800', padding: 20, color: colors.textPrimary },
+  exerciseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  exerciseName: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
+  exerciseMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   closeBtn: { padding: 16, alignItems: 'center' },
-  closeBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  closeBtnText: { color: colors.primary, fontWeight: '700' },
   recommendOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',
@@ -974,22 +1035,22 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   recommendCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 16,
     paddingBottom: 12,
   },
-  recommendLabel: { fontSize: 13, color: '#7A8B82', paddingHorizontal: 20, marginTop: -8 },
-  recommendName: { fontSize: 20, fontWeight: '800', color: '#1C2B23', paddingHorizontal: 20, marginTop: 4 },
-  recommendReason: { fontSize: 13, color: '#4A5A50', paddingHorizontal: 20, marginTop: 10, lineHeight: 18 },
+  recommendLabel: { fontSize: 13, color: colors.textSecondary, paddingHorizontal: 20, marginTop: -8 },
+  recommendName: { fontSize: 20, fontWeight: '800', color: colors.textPrimary, paddingHorizontal: 20, marginTop: 4 },
+  recommendReason: { fontSize: 13, color: colors.textMuted, paddingHorizontal: 20, marginTop: 10, lineHeight: 18 },
   recommendAcceptBtn: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: colors.primary,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 18,
     marginHorizontal: 20,
   },
-  recommendAcceptBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  recommendAcceptBtnText: { color: colors.dark, fontWeight: '800', fontSize: 15 },
   recommendSecondaryBtn: { paddingVertical: 12, alignItems: 'center' },
-  recommendSecondaryBtnText: { color: '#7A8B82', fontWeight: '600', fontSize: 13 },
+  recommendSecondaryBtnText: { color: colors.textSecondary, fontWeight: '600', fontSize: 13 },
 });

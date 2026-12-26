@@ -10,7 +10,7 @@ export const colors = {
   border: '#2A2A32',
   textPrimary: '#F2EEE3',
   textSecondary: '#9B98A0',
-  textMuted: '#C9A86A',
+  textMuted: '#B6B3BA',
 
   primary: '#D4AF6A',
   primaryTint: '#2A2418',
