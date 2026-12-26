@@ -28,6 +28,7 @@ import {
   getSetting,
   getSetsForDate,
   getSetsForSession,
+  getSleepForDate,
   setSetting,
 } from '@/db/queries';
 import { addDays, dayLabelHr, dayOffsetInWeek, todayStr, weekStartStr } from '@/lib/date';
@@ -40,6 +41,7 @@ import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { CoreCircuitModal } from '@/components/CoreCircuitModal';
 import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
 import { recommendedRirTarget } from '@/lib/rir';
+import { shouldReduceTrainingIntensity, SLEEP_WARNING_THRESHOLD_HOURS } from '@/lib/sleep';
 import { nextSetSuggestion } from '@/lib/autoregulation';
 import { getWarmupSets } from '@/lib/warmup';
 import { recommendedRestSeconds, formatRestTime } from '@/lib/restTimer';
@@ -84,6 +86,7 @@ export default function Trening() {
   const [weeklySets, setWeeklySets] = useState<Record<string, number>>({});
   const [deloadWeekStart, setDeloadWeekStart] = useState<string | null>(null);
   const [deloadPromptVisible, setDeloadPromptVisible] = useState(false);
+  const [sleepHoursToday, setSleepHoursToday] = useState<number | null>(null);
 
   useEffect(() => {
     if (restSecondsLeft === null || restSecondsLeft <= 0) return undefined;
@@ -133,6 +136,7 @@ export default function Trening() {
 
     const weekStart = weekStartStr(date);
     setWeeklySets(await getSetsByMuscleGroup(db, weekStart, addDays(weekStart, 6)));
+    setSleepHoursToday(await getSleepForDate(db, date));
 
     const storedDeloadWeek = await getSetting(db, 'deload_week_start');
     setDeloadWeekStart(storedDeloadWeek && storedDeloadWeek === weekStart ? storedDeloadWeek : null);
@@ -210,7 +214,11 @@ export default function Trening() {
 
     const justLogged = updatedSets.filter((s) => s.exercise_id === selected.id).slice(-1)[0];
     if (justLogged) {
-      const live = nextSetSuggestion(selected, justLogged, recommendedRirTarget(selected, setNumber + 1, targetSetsForSelected));
+      const live = nextSetSuggestion(
+        selected,
+        justLogged,
+        recommendedRirTarget(selected, setNumber + 1, targetSetsForSelected, lowSleepToday)
+      );
       if (selected.increment_kg > 0) setWeight(String(live.weight_kg));
     }
   }
@@ -262,8 +270,9 @@ export default function Trening() {
         return isDeloadActive ? applyDeloadToSets(base) : base;
       })()
     : 3;
+  const lowSleepToday = shouldReduceTrainingIntensity(sleepHoursToday);
   const rirTargetForSelected = selected
-    ? recommendedRirTarget(selected, setsForSelected.length + 1, targetSetsForSelected)
+    ? recommendedRirTarget(selected, setsForSelected.length + 1, targetSetsForSelected, lowSleepToday)
     : null;
   const deloadWeightForSelected =
     suggestion && isDeloadActive && suggestion.weight_kg > 0
@@ -312,6 +321,11 @@ export default function Trening() {
             {deloadWeightForSelected !== null && (
               <Text style={styles.suggestionNote}>
                 Deload tjedan — opterećenje smanjeno ~10% za oporavak.
+              </Text>
+            )}
+            {lowSleepToday && (
+              <Text style={styles.suggestionNote}>
+                Manje od {SLEEP_WARNING_THRESHOLD_HOURS}h sna sinoć — cilj RIR danas je +1 (ne idi do otkaza).
               </Text>
             )}
             <Text style={styles.suggestionSets}>

@@ -10,3 +10,12 @@ export const SLEEP_WARNING_THRESHOLD_HOURS = 6;
 export function shouldWarnAboutSleep(avgHoursLast7Days: number | null, isInDeficit: boolean): boolean {
   return isInDeficit && avgHoursLast7Days !== null && avgHoursLast7Days < SLEEP_WARNING_THRESHOLD_HOURS;
 }
+
+/**
+ * Isti prag kao gore, ali za JEDNU noć (akutni učinak na sintezu proteina/testosteron/kortizol —
+ * vidi komentar iznad), ne 7-dnevni prosjek — koristi se da treningu tog dana smanji cilj blizine
+ * otkaza (vidi rir.ts), neovisno o kalorijskom statusu (akutni učinak na oporavak vrijedi uvijek).
+ */
+export function shouldReduceTrainingIntensity(lastNightHours: number | null): boolean {
+  return lastNightHours !== null && lastNightHours < SLEEP_WARNING_THRESHOLD_HOURS;
+}
