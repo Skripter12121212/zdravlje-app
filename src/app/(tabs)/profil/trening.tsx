@@ -11,17 +11,18 @@ import {
   saveProfile,
   setSetting,
 } from '@/db/queries';
-import { calculateBodyFatPercent, calculateTargets } from '@/lib/calc';
+import { calculateBodyFatPercent, calculateTargets, LOCATION_LABEL } from '@/lib/calc';
 import { addDays, todayStr } from '@/lib/date';
 import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
-import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type CheckIn, type Profile } from '@/lib/types';
+import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type CheckIn, type Location, type Profile } from '@/lib/types';
 
 const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
+const LOCATION_OPTIONS: Location[] = ['teretana', 'kuca'];
 
 function latestBodyFatPercent(profile: Profile, latestCheckIn: CheckIn | null): number | null {
   if (!latestCheckIn) return null;
@@ -45,9 +46,16 @@ export default function TreningPostavkeScreen() {
   const [recognizingEquipment, setRecognizingEquipment] = useState(false);
   const [equipmentError, setEquipmentError] = useState('');
   const [trainingSaved, setTrainingSaved] = useState(false);
+  const [location, setLocation] = useState<Location>('teretana');
+  const [daysPerWeek, setDaysPerWeek] = useState(3);
 
   const load = useCallback(async () => {
-    setProfile(await getProfile(db));
+    const p = await getProfile(db);
+    setProfile(p);
+    if (p) {
+      setLocation(p.location);
+      setDaysPerWeek(p.days_per_week);
+    }
     setLatestCheckIn(await getLatestCheckIn(db));
     const focusRaw = await getSetting(db, 'focus_muscle_groups');
     setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
@@ -78,7 +86,7 @@ export default function TreningPostavkeScreen() {
         weight_kg: profile.weight_kg,
         sex: profile.sex,
         goal: profile.goal,
-        days_per_week: profile.days_per_week,
+        days_per_week: daysPerWeek,
         daily_activity_level: profile.daily_activity_level,
         target_weight_kg: profile.target_weight_kg,
         target_date: profile.target_date,
@@ -87,7 +95,13 @@ export default function TreningPostavkeScreen() {
         metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
         body_fat_percent: latestBodyFatPercent(profile, latestCheckIn),
       });
-      const updated = { ...profile, calorie_target: calc.calorie_target, protein_target_g: calc.protein_target_g };
+      const updated: Profile = {
+        ...profile,
+        location,
+        days_per_week: daysPerWeek,
+        calorie_target: calc.calorie_target,
+        protein_target_g: calc.protein_target_g,
+      };
       await saveProfile(db, updated);
       setProfile(updated);
     }
@@ -152,7 +166,41 @@ export default function TreningPostavkeScreen() {
             Koliko vremena odvojiš za trening tjedno utječe i na dnevni cilj kalorija ispod - što
             više i duže treniraš, to se cilj automatski malo povećava kad spremiš promjene.
           </Text>
-          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
+
+          <Text style={styles.fieldLabel}>Gdje trenira</Text>
+          <View style={styles.chipRow}>
+            {LOCATION_OPTIONS.map((opt) => {
+              const active = location === opt;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => setLocation(opt)}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{LOCATION_LABEL[opt]}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Dana treninga tjedno: {daysPerWeek}</Text>
+          <View style={styles.stepperRow}>
+            <TouchableOpacity
+              style={styles.stepperBtnSmall}
+              onPress={() => setDaysPerWeek((d) => Math.max(0, d - 1))}
+            >
+              <Text style={styles.stepperBtnText}>−</Text>
+            </TouchableOpacity>
+            <Text style={styles.stepperValueSmall}>{daysPerWeek}</Text>
+            <TouchableOpacity
+              style={styles.stepperBtnSmall}
+              onPress={() => setDaysPerWeek((d) => Math.min(7, d + 1))}
+            >
+              <Text style={styles.stepperBtnText}>+</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
             Dodatni fokus (dijelovi tijela koje želiš najviše naglasiti — možeš odabrati više)
           </Text>
           <View style={styles.chipRow}>
@@ -197,7 +245,7 @@ export default function TreningPostavkeScreen() {
           ))}
           <Text style={styles.helperText}>0 minuta znači da taj dan preskačeš trening bez obzira na raspored.</Text>
 
-          {profile.location === 'kuca' && (
+          {location === 'kuca' && (
             <>
               <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                 Oprema koju imaš kod kuće (tjelesna težina je uvijek dostupna)

@@ -1,31 +1,35 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getProfile, saveProfile } from '@/db/queries';
-import { GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
-import { ProfileForm } from '@/components/ProfileForm';
+import { SEX_LABEL } from '@/lib/calc';
 import { Card } from '@/components/ui/Card';
+import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
-import type { Profile } from '@/lib/types';
+import type { Profile, Sex } from '@/lib/types';
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
-  );
-}
+const SEX_OPTIONS: Sex[] = ['muski', 'zenski'];
 
 export default function OsobniPodaciScreen() {
   const db = useSQLiteContext();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [age, setAge] = useState('');
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [sex, setSex] = useState<Sex>('muski');
+  const [saved, setSaved] = useState(false);
 
   const load = useCallback(async () => {
-    setProfile(await getProfile(db));
+    const p = await getProfile(db);
+    setProfile(p);
+    if (p) {
+      setAge(String(p.age));
+      setHeight(String(p.height_cm));
+      setWeight(String(p.weight_kg));
+      setSex(p.sex);
+    }
   }, [db]);
 
   useFocusEffect(
@@ -34,67 +38,125 @@ export default function OsobniPodaciScreen() {
     }, [load])
   );
 
+  const parsedAge = parseInt(age, 10);
+  const parsedHeight = parseFloat(height);
+  const parsedWeight = parseFloat(weight);
+  const valid =
+    Number.isFinite(parsedAge) && parsedAge > 0 && Number.isFinite(parsedHeight) && parsedHeight > 0 &&
+    Number.isFinite(parsedWeight) && parsedWeight > 0;
+
+  async function handleSave() {
+    if (!profile || !valid) return;
+    const updated: Profile = {
+      ...profile,
+      age: parsedAge,
+      height_cm: parsedHeight,
+      weight_kg: parsedWeight,
+      sex,
+    };
+    await saveProfile(db, updated);
+    setProfile(updated);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  }
+
   if (!profile) return null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
-          <Row label="Dob" value={`${profile.age} god.`} />
-          <Row label="Visina" value={`${profile.height_cm} cm`} />
-          <Row label="Kilaža" value={`${profile.weight_kg} kg`} />
-          <Row label="Spol" value={SEX_LABEL[profile.sex]} />
-          <Row label="Cilj" value={GOAL_LABEL[profile.goal]} />
-          <Row label="Trenira" value={LOCATION_LABEL[profile.location]} />
-          <Row label="Dana tjedno" value={String(profile.days_per_week)} />
-        </Card>
+          <CardHeader icon="person-outline" title="Osobni podaci" />
 
-        <TouchableOpacity style={styles.editBtn} onPress={() => setEditing(true)}>
-          <Text style={styles.editBtnText}>Uredi profil</Text>
-        </TouchableOpacity>
-      </ScrollView>
+          <Text style={styles.fieldLabel}>Dob (godine)</Text>
+          <TextInput
+            style={styles.input}
+            keyboardType="number-pad"
+            value={age}
+            onChangeText={setAge}
+            placeholder="npr. 30"
+            placeholderTextColor={colors.textSecondary}
+          />
 
-      <Modal visible={editing} animationType="slide" onRequestClose={() => setEditing(false)}>
-        <SafeAreaView style={styles.safe}>
-          <KeyboardAvoidingView style={styles.flex} behavior="height">
-            <ScrollView contentContainerStyle={styles.container}>
-              <Text style={styles.modalTitle}>Uredi profil</Text>
-              <ProfileForm
-                initial={profile}
-                submitLabel="Spremi promjene"
-                onSubmit={async (values) => {
-                  await saveProfile(db, values);
-                  setEditing(false);
-                  load();
-                }}
-              />
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditing(false)}>
-                <Text style={styles.cancelBtnText}>Odustani</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Visina (cm)</Text>
+          <TextInput
+            style={styles.input}
+            keyboardType="decimal-pad"
+            value={height}
+            onChangeText={setHeight}
+            placeholder="npr. 180"
+            placeholderTextColor={colors.textSecondary}
+          />
+
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Trenutna kilaža (kg)</Text>
+          <TextInput
+            style={styles.input}
+            keyboardType="decimal-pad"
+            value={weight}
+            onChangeText={setWeight}
+            placeholder="npr. 85"
+            placeholderTextColor={colors.textSecondary}
+          />
+
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Spol</Text>
+          <View style={styles.segmented}>
+            {SEX_OPTIONS.map((opt) => (
+              <TouchableOpacity
+                key={opt}
+                style={[styles.segment, sex === opt && styles.segmentActive]}
+                onPress={() => setSex(opt)}
+              >
+                <Text style={[styles.segmentText, sex === opt && styles.segmentTextActive]}>
+                  {SEX_LABEL[opt]}
+                </Text>
               </TouchableOpacity>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </Modal>
+            ))}
+          </View>
+
+          <TouchableOpacity
+            style={[styles.saveBtn, !valid && styles.saveBtnDisabled]}
+            onPress={handleSave}
+            disabled={!valid}
+          >
+            <Text style={styles.saveBtnText}>{saved ? 'Spremljeno ✓' : 'Spremi'}</Text>
+          </TouchableOpacity>
+        </Card>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  flex: { flex: 1 },
   container: { padding: 20, gap: 16 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  input: {
+    backgroundColor: colors.bg,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.textPrimary,
   },
-  rowLabel: { color: colors.textMuted },
-  rowValue: { color: colors.textPrimary, fontWeight: '700' },
-  editBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  editBtnText: { color: '#fff', fontWeight: '700' },
-  modalTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10 },
-  cancelBtn: { paddingVertical: 12, alignItems: 'center' },
-  cancelBtnText: { color: colors.textSecondary, fontWeight: '600' },
+  segmented: { flexDirection: 'row', gap: 8 },
+  segment: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    backgroundColor: colors.card,
+  },
+  segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  segmentText: { color: colors.textPrimary, fontSize: 13, fontWeight: '500' },
+  segmentTextActive: { color: '#fff' },
+  saveBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  saveBtnDisabled: { opacity: 0.5 },
+  saveBtnText: { color: '#fff', fontWeight: '700' },
 });
