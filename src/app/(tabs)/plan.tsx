@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMealPlan, getProfile, getSetting, saveMealPlan, setSetting } from '@/db/queries';
 import { weekStartStr, formatDateHr, addDays } from '@/lib/date';
-import { generateWeeklyMealPlan, regenerateMeal } from '@/lib/mealPlanAi';
+import { generateWeeklyMealPlan, isVolumeCompliant, mealEnergyDensity, regenerateMealChecked } from '@/lib/mealPlanAi';
 import { MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets } from '@/lib/calc';
 import { isDietBreakWeek } from '@/lib/dietBreak';
@@ -139,7 +139,7 @@ export default function Plan() {
     const key = `${dayOffset}-${mealIndex}`;
     setSwapping(key);
     try {
-      const replacement = await regenerateMeal(
+      const replacement = await regenerateMealChecked(
         db,
         profile,
         dislikes,
@@ -283,6 +283,12 @@ export default function Plan() {
                       <Text style={styles.mealMeta}>
                         {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
                       </Text>
+                      {!isVolumeCompliant(meal, foodVolume) && (
+                        <Text style={styles.volumeWarning}>
+                          ⚠ gušći ({mealEnergyDensity(meal).toFixed(1)} kcal/g) nego traženi volumen —
+                          klikni &bdquo;Zamijeni&ldquo; ponovno ako želiš još jedan pokušaj
+                        </Text>
+                      )}
                       <Text style={styles.ingredients}>
                         {meal.ingredients.map((ing) => `${ing.name} (${ing.qty})`).join(', ')}
                       </Text>
@@ -357,5 +363,6 @@ const styles = StyleSheet.create({
   swapBtn: { color: '#2E7D5B', fontSize: 12, fontWeight: '700' },
   mealName: { fontSize: 15, fontWeight: '700', color: '#1C2B23', marginTop: 2 },
   mealMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
+  volumeWarning: { fontSize: 11, color: '#A15C1E', marginTop: 3, lineHeight: 15 },
   ingredients: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
 });

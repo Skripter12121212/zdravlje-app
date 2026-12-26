@@ -223,6 +223,9 @@ export interface PlannedMeal {
   calories: number;
   protein_g: number;
   fat_g: number;
+  /** Procijenjena ukupna masa cijelog obroka u gramima (zbroj svih sastojaka) — koristi se za
+   * provjeru energetske gustoće (vidi FOOD_VOLUME_MAX_DENSITY u mealPlanAi.ts), ne samo brojke. */
+  total_weight_g: number;
   ingredients: PlannedIngredient[];
 }
 

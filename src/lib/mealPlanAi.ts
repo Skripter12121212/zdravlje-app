@@ -32,6 +32,7 @@ const dayPlanSchema = {
           calories: { type: 'INTEGER' },
           protein_g: { type: 'NUMBER' },
           fat_g: { type: 'NUMBER' },
+          total_weight_g: { type: 'INTEGER' },
           ingredients: {
             type: 'ARRAY',
             items: {
@@ -45,7 +46,7 @@ const dayPlanSchema = {
             },
           },
         },
-        required: ['type', 'name', 'calories', 'protein_g', 'fat_g', 'ingredients'],
+        required: ['type', 'name', 'calories', 'protein_g', 'fat_g', 'total_weight_g', 'ingredients'],
       },
     },
   },
@@ -135,6 +136,31 @@ function foodVolumeInstruction(level: FoodVolumeLevel): string {
   return '- preferirani volumen hrane: SREDNJE — uobičajena ravnoteža, bez posebnog naglaska na volumen.';
 }
 
+/**
+ * Energetska gustoća (kcal/g) kao provjeriva, kodna granica za "preferirani volumen hrane" —
+ * ne oslanja se samo na to da AI dobro protumači uputu u promptu. Kategorije po Rolls i sur.
+ * ("volumetrics"): vrlo niska <0.6, niska 0.6-1.5, srednja 1.5-4.0, visoka >4.0 kcal/g. "puno"
+ * traži prosjek obroka u niskoj kategoriji, "srednje" samo isključuje ekstremno guste obroke,
+ * "malo" nema ograničenje (kompaktniji obrok je upravo ono što je zatraženo).
+ */
+export const FOOD_VOLUME_MAX_DENSITY: Record<FoodVolumeLevel, number | null> = {
+  malo: null,
+  srednje: 3.0,
+  puno: 1.8,
+};
+
+export function mealEnergyDensity(meal: Pick<PlannedMeal, 'calories' | 'total_weight_g'>): number {
+  return meal.total_weight_g > 0 ? meal.calories / meal.total_weight_g : Infinity;
+}
+
+export function isVolumeCompliant(
+  meal: Pick<PlannedMeal, 'calories' | 'total_weight_g'>,
+  foodVolume: FoodVolumeLevel
+): boolean {
+  const max = FOOD_VOLUME_MAX_DENSITY[foodVolume];
+  return max === null || mealEnergyDensity(meal) <= max;
+}
+
 function buildProfileContext(
   profile: Profile,
   dislikes: string,
@@ -187,11 +213,77 @@ export async function generateWeeklyMealPlan(
       ? `- dani treninga ovaj tjedan (day_offset, 0=ponedjeljak..6=nedjelja): ${trainingDayOffsets.join(', ')} — na te dane rasporedi nešto veći udio ugljikohidrata (posebno u obroku prije/nakon treninga) radi energije i oporavka mišića; na dane odmora malo manje ugljikohidrata uz isti ukupni kalorijski cilj (isti princip kao kod "carb cycling")`
       : '- korisnik trenutno ne trenira / nema definiran raspored treninga ovaj tjedan';
 
-  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
+  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Za svaki obrok procijeni i ukupnu masu cijelog obroka u gramima (total_weight_g, zbroj svih sastojaka) — ovo se stvarno provjerava u kodu, ne izmišljaj nisku/visoku vrijednost da "izgleda dobro", procijeni realno. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
 ${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
-  return (await callGemini(apiKey, prompt, planSchema)) as MealPlanData;
+  const data = (await callGemini(apiKey, prompt, planSchema)) as MealPlanData;
+
+  if (foodVolume === 'malo') return data;
+
+  const retries: Promise<void>[] = [];
+  for (const day of data.days) {
+    const isTrainingDay = trainingDayOffsets.includes(day.day_offset);
+    day.meals.forEach((meal, i) => {
+      if (isVolumeCompliant(meal, foodVolume)) return;
+      retries.push(
+        retryMealForVolume(
+          db,
+          profile,
+          dislikes,
+          kitchenEquipment,
+          effectiveCalorieTarget,
+          isDietBreakWeek,
+          isTrainingDay,
+          foodVolume,
+          meal
+        ).then((replacement) => {
+          day.meals[i] = replacement;
+        })
+      );
+    });
+  }
+  await Promise.all(retries);
+
+  return data;
+}
+
+/** Jedan automatski pokušaj ponovnog generiranja ako obrok ne zadovoljava traženu energetsku
+ * gustoću (vidi FOOD_VOLUME_MAX_DENSITY) — kodna provjera, ne samo oslanjanje na AI da dobro
+ * protumači uputu u promptu. Ako ni ponovni pokušaj ne uspije (npr. mrežna greška), zadržava
+ * izvorni obrok umjesto da sruši cijelo generiranje plana. */
+async function retryMealForVolume(
+  db: SQLiteDatabase,
+  profile: Profile,
+  dislikes: string,
+  kitchenEquipment: string[],
+  effectiveCalorieTarget: number,
+  isDietBreakWeek: boolean,
+  isTrainingDay: boolean,
+  foodVolume: FoodVolumeLevel,
+  meal: PlannedMeal
+): Promise<PlannedMeal> {
+  const density = mealEnergyDensity(meal).toFixed(1);
+  const reason =
+    `prethodni prijedlog ("${meal.name}") je bio prekalorijski gust za traženi volumen hrane ` +
+    `(${density} kcal/g na ${meal.total_weight_g}g za ${meal.calories}kcal) — treba OSJETNO veći i ` +
+    'razrjeđeniji obrok (puno povrća/salate/juhe, vlakana, vode) uz ISTI kalorijski i proteinski cilj';
+  try {
+    return await regenerateMeal(
+      db,
+      profile,
+      dislikes,
+      meal.type,
+      reason,
+      kitchenEquipment,
+      effectiveCalorieTarget,
+      isDietBreakWeek,
+      isTrainingDay,
+      foodVolume
+    );
+  } catch {
+    return meal;
+  }
 }
 
 export async function regenerateMeal(
@@ -213,10 +305,52 @@ export async function regenerateMeal(
     ? '- ovo je dan treninga — slobodno stavi nešto veći udio ugljikohidrata u ovaj obrok radi energije/oporavka'
     : '- ovo je dan odmora bez treninga';
 
-  const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
+  const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Procijeni i ukupnu masu obroka u gramima (total_weight_g, zbroj svih sastojaka) — ovo se stvarno provjerava u kodu. Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
 ${buildProfileContext(profile, dislikes, 7, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine, foodVolume)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   const mealSchema = dayPlanSchema.properties.meals.items;
   return (await callGemini(apiKey, prompt, mealSchema)) as PlannedMeal;
+}
+
+/** Kao regenerateMeal, ali nakon odgovora provjerava energetsku gustoću i po potrebi napravi
+ * JOŠ JEDAN automatski pokušaj ako obrok ne zadovoljava traženi volumen hrane (vidi
+ * retryMealForVolume) — koristi ga korisnički "Zamijeni" gumb, da ista provjera vrijedi i tu,
+ * ne samo kod generiranja cijelog tjednog plana. */
+export async function regenerateMealChecked(
+  db: SQLiteDatabase,
+  profile: Profile,
+  dislikes: string,
+  mealType: MealType,
+  reason: string,
+  kitchenEquipment: string[],
+  effectiveCalorieTarget: number = profile.calorie_target,
+  isDietBreakWeek = false,
+  isTrainingDay = false,
+  foodVolume: FoodVolumeLevel = 'srednje'
+): Promise<PlannedMeal> {
+  const meal = await regenerateMeal(
+    db,
+    profile,
+    dislikes,
+    mealType,
+    reason,
+    kitchenEquipment,
+    effectiveCalorieTarget,
+    isDietBreakWeek,
+    isTrainingDay,
+    foodVolume
+  );
+  if (foodVolume === 'malo' || isVolumeCompliant(meal, foodVolume)) return meal;
+  return retryMealForVolume(
+    db,
+    profile,
+    dislikes,
+    kitchenEquipment,
+    effectiveCalorieTarget,
+    isDietBreakWeek,
+    isTrainingDay,
+    foodVolume,
+    meal
+  );
 }
