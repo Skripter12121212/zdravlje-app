@@ -532,6 +532,35 @@ export async function getPantrySpendSince(db: SQLiteDatabase, monthStart: string
   return row?.total ?? 0;
 }
 
+// ---- Fotografije po kategoriji (jela/vježbe) ----
+
+/** Korisnik ručno dodaje fotku za kategoriju jela (npr. "pilet_riza") ili točan naziv vježbe
+ * (slugificiran) — ista fotka se onda automatski prikazuje gdje god se ta kategorija pojavi,
+ * uključujući buduće AI-generirane obroke iste kategorije. */
+export async function setCategoryPhoto(
+  db: SQLiteDatabase,
+  categoryId: string,
+  fileUri: string
+): Promise<void> {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO category_photos (category_id, file_uri, created_at) VALUES (?, ?, ?)',
+    [categoryId, fileUri, nowIso()]
+  );
+}
+
+export async function getCategoryPhotos(db: SQLiteDatabase): Promise<Record<string, string>> {
+  const rows = await db.getAllAsync<{ category_id: string; file_uri: string }>(
+    'SELECT category_id, file_uri FROM category_photos'
+  );
+  const map: Record<string, string> = {};
+  for (const row of rows) map[row.category_id] = row.file_uri;
+  return map;
+}
+
+export async function removeCategoryPhoto(db: SQLiteDatabase, categoryId: string): Promise<void> {
+  await db.runAsync('DELETE FROM category_photos WHERE category_id = ?', [categoryId]);
+}
+
 // ---- Aktivnost / motivacija ----
 
 /** Datumi u zadnjih `days` dana kada je korisnik nešto unio (obrok, vodu, trening ili kreatin). */

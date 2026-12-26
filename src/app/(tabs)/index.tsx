@@ -23,6 +23,7 @@ import {
   getActivityDates,
   getCardioForDate,
   getCardioMinutesForRange,
+  getCategoryPhotos,
   getCheckIns,
   getCreatineLogForDate,
   getDailyTotals,
@@ -65,11 +66,16 @@ import {
   getTargetSets,
 } from '@/lib/split';
 import { ProgressBar } from '@/components/ProgressBar';
+import { CircularProgress } from '@/components/CircularProgress';
+import { CategoryPhoto } from '@/components/CategoryPhoto';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
+import { exercisePhotoCategoryId } from '@/lib/exercisePhotoCategories';
+import { mealPhotoCategoryById, mealPhotoCategoryId } from '@/lib/mealPhotoCategories';
+import { pickCategoryPhoto } from '@/lib/categoryPhotos';
 import type { CreatineRecommendation } from '@/lib/ai';
 import {
   CARDIO_TYPE_LABEL,
@@ -122,6 +128,7 @@ export default function Home() {
   const [dietBreakPromptVisible, setDietBreakPromptVisible] = useState(false);
   const [dietBreakActive, setDietBreakActive] = useState(false);
   const [maintenanceKcal, setMaintenanceKcal] = useState<number | null>(null);
+  const [categoryPhotos, setCategoryPhotos] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const [
@@ -177,6 +184,7 @@ export default function Home() {
     setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     setCardioEntries(cardioToday);
     setWeekCardioMinutes(cardioWeekMinutes);
+    setCategoryPhotos(await getCategoryPhotos(db));
 
     const [sleepToday, sleepAvg] = await Promise.all([
       getSleepForDate(db, date),
@@ -384,6 +392,11 @@ export default function Home() {
     }
   }
 
+  async function handlePickCategoryPhoto(categoryId: string) {
+    const uri = await pickCategoryPhoto(db, categoryId);
+    if (uri) setCategoryPhotos((prev) => ({ ...prev, [categoryId]: uri }));
+  }
+
   if (!profile) return null;
 
   const effectiveCalorieTarget =
@@ -438,13 +451,23 @@ export default function Home() {
         )}
 
         <View style={styles.heroCard}>
-          <View style={styles.heroHeader}>
-            <Ionicons name="flame" size={20} color={colors.primary} />
-            <Text style={styles.heroTitle}>Kalorije</Text>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroHeaderCol}>
+              <View style={styles.heroHeader}>
+                <Ionicons name="flame" size={20} color={colors.primary} />
+                <Text style={styles.heroTitle}>Kalorije</Text>
+              </View>
+              <Text style={styles.heroValue}>
+                {Math.round(totals.calories)}{' '}
+                <Text style={styles.heroValueGoal}>/ {effectiveCalorieTarget} kcal</Text>
+              </Text>
+            </View>
+            <CircularProgress progress={totals.calories / effectiveCalorieTarget} size={72} strokeWidth={8}>
+              <Text style={styles.heroRingPct}>
+                {Math.round((totals.calories / effectiveCalorieTarget) * 100)}%
+              </Text>
+            </CircularProgress>
           </View>
-          <Text style={styles.heroValue}>
-            {Math.round(totals.calories)} <Text style={styles.heroValueGoal}>/ {effectiveCalorieTarget} kcal</Text>
-          </Text>
           <ProgressBar progress={totals.calories / effectiveCalorieTarget} color={colors.primary} />
           {dietBreakActive && (
             <Text style={styles.emptyText}>
@@ -671,19 +694,29 @@ export default function Home() {
                 {entries.length === 0 ? (
                   <Text style={styles.emptyText}>Nije uneseno.</Text>
                 ) : (
-                  entries.map((m) => (
-                    <View key={m.id} style={styles.listRow}>
-                      <View style={styles.listRowMain}>
-                        <Text style={styles.listRowTitle}>{m.name}</Text>
-                        <Text style={styles.listRowMeta}>
-                          {m.calories} kcal · {m.protein_g} g proteina
-                        </Text>
+                  entries.map((m) => {
+                    const photoCategoryId = mealPhotoCategoryId(m.name);
+                    return (
+                      <View key={m.id} style={styles.listRow}>
+                        <CategoryPhoto
+                          uri={categoryPhotos[photoCategoryId]}
+                          icon={mealPhotoCategoryById(photoCategoryId).icon}
+                          label={m.name}
+                          size={44}
+                          onPress={() => handlePickCategoryPhoto(photoCategoryId)}
+                        />
+                        <View style={styles.listRowMain}>
+                          <Text style={styles.listRowTitle}>{m.name}</Text>
+                          <Text style={styles.listRowMeta}>
+                            {m.calories} kcal · {m.protein_g} g proteina
+                          </Text>
+                        </View>
+                        <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
+                          <Text style={styles.deleteBtn}>Obriši</Text>
+                        </TouchableOpacity>
                       </View>
-                      <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
-                        <Text style={styles.deleteBtn}>Obriši</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ))
+                    );
+                  })
                 )}
                 <TouchableOpacity style={styles.addMealBtn} onPress={() => setMealModalType(type)}>
                   <Text style={styles.addMealBtnText}>
@@ -697,19 +730,29 @@ export default function Home() {
           {extras.length > 0 && (
             <View style={styles.mealSlot}>
               <Text style={styles.mealSlotLabel}>Dodatno pojedeno</Text>
-              {extras.map((m) => (
-                <View key={m.id} style={styles.listRow}>
-                  <View style={styles.listRowMain}>
-                    <Text style={styles.listRowTitle}>{m.name}</Text>
-                    <Text style={styles.listRowMeta}>
-                      {m.calories} kcal · {m.protein_g} g proteina
-                    </Text>
+              {extras.map((m) => {
+                const photoCategoryId = mealPhotoCategoryId(m.name);
+                return (
+                  <View key={m.id} style={styles.listRow}>
+                    <CategoryPhoto
+                      uri={categoryPhotos[photoCategoryId]}
+                      icon={mealPhotoCategoryById(photoCategoryId).icon}
+                      label={m.name}
+                      size={44}
+                      onPress={() => handlePickCategoryPhoto(photoCategoryId)}
+                    />
+                    <View style={styles.listRowMain}>
+                      <Text style={styles.listRowTitle}>{m.name}</Text>
+                      <Text style={styles.listRowMeta}>
+                        {m.calories} kcal · {m.protein_g} g proteina
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
+                      <Text style={styles.deleteBtn}>Obriši</Text>
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
-                    <Text style={styles.deleteBtn}>Obriši</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
 
@@ -732,8 +775,16 @@ export default function Home() {
             assigned.map((ex) => {
               const doneSets = sets.filter((s) => s.exercise_id === ex.id).length;
               const targetSets = getTargetSets(focusGroups.includes(ex.muscle_group));
+              const photoCategoryId = exercisePhotoCategoryId(ex.name);
               return (
                 <View key={ex.id} style={styles.listRow}>
+                  <CategoryPhoto
+                    uri={categoryPhotos[photoCategoryId]}
+                    icon="barbell"
+                    label={ex.name}
+                    size={44}
+                    onPress={() => handlePickCategoryPhoto(photoCategoryId)}
+                  />
                   <View style={styles.listRowMain}>
                     <Text style={styles.listRowTitle}>{ex.name}</Text>
                     <Text style={styles.listRowMeta}>
@@ -822,11 +873,16 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 20,
     gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroHeaderCol: { gap: 6 },
   heroHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heroTitle: { fontSize: 14, color: colors.textMuted, fontWeight: '700' },
   heroValue: { fontSize: 30, fontWeight: '800', color: colors.textPrimary },
   heroValueGoal: { fontSize: 16, fontWeight: '600', color: colors.textSecondary },
+  heroRingPct: { fontSize: 15, fontWeight: '800', color: colors.primary },
   waterBtn: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primaryTint,
@@ -850,8 +906,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   streakRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  streakText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  motivationText: { color: '#D7E6DC', fontSize: 13, lineHeight: 18 },
+  streakText: { color: colors.textPrimary, fontWeight: '800', fontSize: 15 },
+  motivationText: { color: '#CBB893', fontSize: 13, lineHeight: 18 },
   emptyText: { color: colors.textSecondary, fontSize: 13 },
   mealSlot: {
     borderTopWidth: 1,
@@ -866,7 +922,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 2,
+    paddingVertical: 4,
+    gap: 10,
   },
   listRowMain: { flex: 1 },
   listRowTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },

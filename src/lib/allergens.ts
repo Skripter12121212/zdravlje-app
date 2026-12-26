@@ -2,7 +2,7 @@ import { ALLERGENS, type Allergen, type PlannedMeal } from '@/lib/types';
 
 /** Normalizira hrvatski tekst (mala slova, bez dijakritika) radi usporedbe stringova neovisno o
  * tome je li AI napisao "piletina s mliječnim umakom" ili "mlijecni" bez kvačica. */
-function normalizeHr(s: string): string {
+export function normalizeHr(s: string): string {
   return s
     .toLowerCase()
     .replace(/đ/g, 'd')

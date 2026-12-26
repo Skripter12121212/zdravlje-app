@@ -233,6 +233,12 @@ export async function initDb(db: SQLiteDatabase): Promise<void> {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_pantry_items_purchased_date ON pantry_items(purchased_date);
+
+    CREATE TABLE IF NOT EXISTS category_photos (
+      category_id TEXT PRIMARY KEY NOT NULL,
+      file_uri TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   await migrateExercisesTable(db);

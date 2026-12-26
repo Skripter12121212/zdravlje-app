@@ -5,7 +5,7 @@ import { colors } from '@/lib/theme';
 export function CardHeader({ icon, title }: { icon: keyof typeof Ionicons.glyphMap; title: string }) {
   return (
     <View style={styles.row}>
-      <Ionicons name={icon} size={18} color={colors.textMuted} />
+      <Ionicons name={icon} size={18} color={colors.primary} />
       <Text style={styles.title}>{title}</Text>
     </View>
   );
@@ -13,5 +13,5 @@ export function CardHeader({ icon, title }: { icon: keyof typeof Ionicons.glyphM
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 14, color: colors.textMuted, fontWeight: '600' },
+  title: { fontSize: 14, color: colors.textSecondary, fontWeight: '700', letterSpacing: 0.2 },
 });

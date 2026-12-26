@@ -9,8 +9,10 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 20,
+    padding: 18,
     gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
 });

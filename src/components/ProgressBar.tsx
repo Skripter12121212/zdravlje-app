@@ -11,13 +11,13 @@ export function ProgressBar({ progress, color }: { progress: number; color: stri
 
 const styles = StyleSheet.create({
   track: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#E6ECE8',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    borderRadius: 5,
+    borderRadius: 4,
   },
 });
