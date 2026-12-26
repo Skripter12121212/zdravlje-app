@@ -195,18 +195,30 @@ export function getExercisesForDayType(
     perGroupLimit = Math.max(1, Math.round(totalSlots / groups.length));
   }
 
+  // Fokusirane skupine idu PRVE u nizu — istraživanje reda vježbi (vidi getExercisesForDayType
+  // dokumentaciju iznad poziva) pokazuje da vježba na početku treninga dobiva znatno više
+  // ponavljanja/opterećenja prije nego umor padne, bez obzira je li mišić velik ili mali. Dodatna
+  // SERIJA (getTargetSets isFocus) ostaje jedini volumen-boost za fokus — namjerno BEZ dodatne
+  // vježbe po pojavljivanju, jer bi se to množilo s frekvencijom (sad 2-3x tjedno za sve skupine)
+  // i gurnulo fokusiranu skupinu daleko iznad optimalne zone (volume.ts, 10-16 serija/tjedno).
+  const orderedGroups = [...groups].sort((a, b) => {
+    const aFocus = options?.focusGroups?.includes(a) ? 1 : 0;
+    const bFocus = options?.focusGroups?.includes(b) ? 1 : 0;
+    return bFocus - aFocus;
+  });
+
   const result: Exercise[] = [];
-  for (const group of groups) {
+  for (const group of orderedGroups) {
     const matches = available.filter((e) => e.muscle_group === group);
-    const limit = options?.focusGroups?.includes(group) ? perGroupLimit + 1 : perGroupLimit;
-    result.push(...pickDiverse(matches, limit));
+    result.push(...pickDiverse(matches, perGroupLimit));
   }
 
-  // Trbuh nema vlastiti dan (standardno ide kroz Trbušni krug), ali ako je izabran kao fokus,
-  // dodaje se 2 izravne trbušne vježbe ovdje — dodatno uz krug, ne umjesto njega.
+  // Trbuh nema vlastiti dan (standardno ide kroz Trbušni krug na KRAJU treninga), pa ako je
+  // izabran kao fokus, dodaje se samo 1 izravna trbušna vježba ovdje — namjerno manje od drugih
+  // skupina, jer je ovo dodatno UZ krug (koji nije dio set-brojanog volumena), ne zamjena za njega.
   if (options?.focusGroups?.includes('Trbuh')) {
     const trbuhMatches = available.filter((e) => e.muscle_group === 'Trbuh');
-    result.push(...pickDiverse(trbuhMatches, 2));
+    result.push(...pickDiverse(trbuhMatches, 1));
   }
 
   return result;
