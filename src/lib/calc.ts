@@ -181,8 +181,11 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
   const tdee =
     bmr * NEAT_MULTIPLIER[activityLevel] + exerciseKcalPerDay(input) + (input.metabolism_adjustment_kcal ?? 0);
 
+  // proteinPerKgLeanMass raspon (2.3-3.1 g/kg nemasne mase) vrijedi samo za deficit (vidi
+  // dokumentaciju te funkcije) — kod 'misicna_masa' (surplus) uvijek se koristi proteinPerKg po
+  // ukupnoj kilaži, bez obzira je li % masti poznat.
   const protein_target_g =
-    input.body_fat_percent != null
+    input.goal !== 'misicna_masa' && input.body_fat_percent != null
       ? input.weight_kg * (1 - input.body_fat_percent / 100) * proteinPerKgLeanMass(input.goal)
       : input.weight_kg * proteinPerKg(input.goal);
   const minCalories = bmr * MIN_CALORIE_MULTIPLIER_OF_BMR;
@@ -200,17 +203,27 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
     };
   }
 
-  let calorie_target = tdee;
-  if (input.goal === 'mrsavljenje') calorie_target = Math.max(tdee - 450, minCalories);
-  else if (input.goal === 'misicna_masa') calorie_target = tdee + 250;
-  else calorie_target = Math.max(tdee - 100, minCalories);
+  // Tempo je % tjelesne mase (comfortableWeeklyPct), ne fiksan broj kcal — isti princip kao kod
+  // zadanog roka ispod, inače bi lakšim osobama deficit bio prestrog, a težim preblag.
+  // Rekompozicija ('oboje') cilja blaži deficit (pola uobičajenog tempa mršavljenja), jer je
+  // svrha spor gubitak masti uz izgradnju/očuvanje mišića, ne maksimalna brzina mršavljenja.
+  const losing = input.goal === 'mrsavljenje' || input.goal === 'oboje';
+  const defaultPct = input.goal === 'misicna_masa' ? comfortableWeeklyPct(false) : comfortableWeeklyPct(losing);
+  const pct = input.goal === 'oboje' ? defaultPct / 2 : defaultPct;
+
+  let weeklyRateKg = (losing ? -1 : 1) * (pct / 100) * input.weight_kg;
+  let calorie_target = tdee + (weeklyRateKg * KCAL_PER_KG) / 7;
+  if (losing && calorie_target < minCalories) {
+    calorie_target = minCalories;
+    weeklyRateKg = ((calorie_target - tdee) * 7) / KCAL_PER_KG;
+  }
 
   return {
     bmr: Math.round(bmr),
     tdee: Math.round(tdee),
     calorie_target: Math.round(calorie_target),
     protein_target_g: Math.round(protein_target_g),
-    weekly_rate_kg: null,
+    weekly_rate_kg: Math.round(weeklyRateKg * 100) / 100,
     unsafe_deadline: false,
     realistic_date: null,
   };
