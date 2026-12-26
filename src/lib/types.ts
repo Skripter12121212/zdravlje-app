@@ -363,6 +363,9 @@ export interface ShoppingListItem {
    * kupljenu namirnicu više puta i sustavno napuhala tjedni trošak (vidi weeklyPlanCost).
    */
   estimated_price_eur: number;
+  /** Ukupna količina ovog sastojka za cijeli tjedan (npr. "1.5 kg", "6 kom"), spojena iz svih
+   * obroka u kojima se koristi. */
+  qty: string;
 }
 
 export interface ShoppingListGroup {

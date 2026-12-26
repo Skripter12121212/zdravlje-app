@@ -285,10 +285,12 @@ export default function Plan() {
                     <Text style={styles.departmentTitle}>{DEPARTMENT_LABEL[group.department]}</Text>
                     {group.items.map((item, i) => {
                       const name = typeof item === 'string' ? item : item.name;
+                      const qty = typeof item === 'string' ? null : item.qty;
                       const price = typeof item === 'string' ? null : item.estimated_price_eur;
                       return (
                         <Text key={i} style={styles.shoppingItem}>
                           • {name}
+                          {qty ? ` — ${qty}` : ''}
                           {price != null ? ` — ~${price.toFixed(2)} €` : ''}
                         </Text>
                       );
