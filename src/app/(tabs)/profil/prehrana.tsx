@@ -9,13 +9,15 @@ import { cancelCreatineReminders } from '@/lib/notifications';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
-import { FOOD_VOLUME_LABEL, FOOD_VOLUME_LEVELS, type FoodVolumeLevel } from '@/lib/types';
+import { ALLERGENS, FOOD_VOLUME_LABEL, FOOD_VOLUME_LEVELS, type FoodVolumeLevel } from '@/lib/types';
 
 export default function PrehranaPostavkeScreen() {
   const db = useSQLiteContext();
   const [apiKey, setApiKey] = useState('');
   const [dislikes, setDislikes] = useState('');
   const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
+  const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
+  const [allergensSaved, setAllergensSaved] = useState(false);
   const [aiSaved, setAiSaved] = useState(false);
   const [creatineEnabled, setCreatineEnabled] = useState(false);
   const [creatineStartDate, setCreatineStartDate] = useState<string | null>(null);
@@ -25,6 +27,8 @@ export default function PrehranaPostavkeScreen() {
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
     const volumeRaw = await getSetting(db, 'food_volume_preference');
     setFoodVolume((volumeRaw as FoodVolumeLevel) || 'srednje');
+    const allergensRaw = await getSetting(db, 'selected_allergens');
+    setSelectedAllergens(allergensRaw ? JSON.parse(allergensRaw) : []);
     setCreatineEnabled((await getSetting(db, 'creatine_enabled')) === '1');
     setCreatineStartDate(await getSetting(db, 'creatine_start_date'));
   }, [db]);
@@ -34,6 +38,16 @@ export default function PrehranaPostavkeScreen() {
       load();
     }, [load])
   );
+
+  const toggleAllergen = (id: string) => {
+    setSelectedAllergens((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const saveAllergens = async () => {
+    await setSetting(db, 'selected_allergens', JSON.stringify(selectedAllergens));
+    setAllergensSaved(true);
+    setTimeout(() => setAllergensSaved(false), 2000);
+  };
 
   const saveAiSettings = async () => {
     await setSetting(db, 'gemini_api_key', apiKey.trim());
@@ -64,6 +78,37 @@ export default function PrehranaPostavkeScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
+          <CardHeader icon="warning-outline" title="Alergije" />
+          <Text style={styles.helperText}>
+            Ovo je tvrda, sigurnosna zabrana — AI plan obroka se nakon generiranja kodno provjerava
+            protiv odabranih alergena (uključujući sinonime i prerađevine, npr. &bdquo;mliječni
+            proizvodi&ldquo; hvata i sir/jogurt/vrhnje) i obrok koji ih sadrži se automatski odbija
+            i zamjenjuje. Za
+            obične stvari koje ne voliš (ali bi ih tolerirao u tragovima ili kao sastojak), koristi
+            polje ispod — ovo polje je samo za ono što MORA biti potpuno izbjegnuto.
+          </Text>
+          <View style={[styles.segmented, { marginTop: 10 }]}>
+            {ALLERGENS.map((a) => {
+              const active = selectedAllergens.includes(a.id);
+              return (
+                <TouchableOpacity
+                  key={a.id}
+                  style={[styles.allergenChip, active && styles.allergenChipActive]}
+                  onPress={() => toggleAllergen(a.id)}
+                >
+                  <Text style={[styles.allergenChipText, active && styles.allergenChipTextActive]}>
+                    {a.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <TouchableOpacity style={styles.saveBtn} onPress={saveAllergens}>
+            <Text style={styles.saveBtnText}>{allergensSaved ? 'Spremljeno ✓' : 'Spremi alergije'}</Text>
+          </TouchableOpacity>
+        </Card>
+
+        <Card>
           <CardHeader icon="sparkles-outline" title="AI i preference" />
           <Text style={styles.fieldLabel}>Gemini API ključ</Text>
           <TextInput
@@ -81,16 +126,24 @@ export default function PrehranaPostavkeScreen() {
             Besplatan ključ dobiješ na aistudio.google.com. Koristi se za prepoznavanje obroka sa
             slike. Ključ ostaje samo u aplikaciji na tvom telefonu.
           </Text>
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Alergije / namirnice koje ne jedeš</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Ostalo što ne voliš / nijanse</Text>
           <TextInput
             importantForAutofill="no"
             style={[styles.input, styles.multiline]}
             value={dislikes}
             onChangeText={setDislikes}
-            placeholder="Npr. laktoza, kikiriki, gljive..."
+            placeholder={
+              'Npr. gljive, ne volim jaja samostalno (kajgana) ali volim ih u kolačima, rajčicu ' +
+              'samo u tragovima kao pojačivač okusa (ne juhu od rajčice)...'
+            }
             placeholderTextColor={colors.textSecondary}
             multiline
           />
+          <Text style={styles.helperText}>
+            Ovo AI uzima u obzir kao preferenciju, ali nije kodno garantirano kao alergije iznad —
+            za nijanse (npr. &bdquo;OK u tragovima, ne kao glavni sastojak&ldquo;) je ovo pravo
+            mjesto, baš jer ih nema smisla tvrdo zabraniti.
+          </Text>
           <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Koliko količinski voliš jesti</Text>
           <Text style={styles.helperText}>
             Ne mijenja kalorije ni proteine — samo bira namirnice manje ili veće zasitnosti (volumen,
@@ -167,6 +220,17 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   segmentText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500', textAlign: 'center' },
   segmentTextActive: { color: '#fff' },
+  allergenChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  allergenChipActive: { backgroundColor: colors.danger, borderColor: colors.danger },
+  allergenChipText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500' },
+  allergenChipTextActive: { color: '#fff', fontWeight: '700' },
   saveBtn: {
     backgroundColor: colors.primaryTint,
     borderRadius: 10,

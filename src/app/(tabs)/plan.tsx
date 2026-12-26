@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMealPlan, getProfile, getSetting, saveMealPlan, setSetting } from '@/db/queries';
 import { weekStartStr, formatDateHr, addDays } from '@/lib/date';
 import { generateWeeklyMealPlan, isVolumeCompliant, mealEnergyDensity, regenerateMealChecked } from '@/lib/mealPlanAi';
+import { mealAllergenViolations } from '@/lib/allergens';
 import { MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets } from '@/lib/calc';
 import { isDietBreakWeek } from '@/lib/dietBreak';
@@ -44,6 +45,7 @@ export default function Plan() {
   const [effectiveCalorieTarget, setEffectiveCalorieTarget] = useState<number | null>(null);
   const [trainingDayOffsets, setTrainingDayOffsets] = useState<number[]>([]);
   const [foodVolume, setFoodVolume] = useState<FoodVolumeLevel>('srednje');
+  const [selectedAllergens, setSelectedAllergens] = useState<string[]>([]);
 
   const weekStart = weekStartStr();
 
@@ -53,6 +55,8 @@ export default function Plan() {
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
     const volumeRaw = await getSetting(db, 'food_volume_preference');
     setFoodVolume((volumeRaw as FoodVolumeLevel) || 'srednje');
+    const allergensRaw = await getSetting(db, 'selected_allergens');
+    setSelectedAllergens(allergensRaw ? JSON.parse(allergensRaw) : []);
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
     if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
     const equipmentRaw = await getSetting(db, 'kitchen_equipment');
@@ -123,7 +127,8 @@ export default function Plan() {
         effectiveCalorieTarget ?? profile.calorie_target,
         dietBreakActive,
         trainingDayOffsets,
-        foodVolume
+        foodVolume,
+        selectedAllergens
       );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
@@ -149,7 +154,8 @@ export default function Plan() {
         effectiveCalorieTarget ?? profile.calorie_target,
         dietBreakActive,
         trainingDayOffsets.includes(dayOffset),
-        foodVolume
+        foodVolume,
+        selectedAllergens
       );
       const updated: MealPlanData = {
         ...plan,
@@ -283,6 +289,12 @@ export default function Plan() {
                       <Text style={styles.mealMeta}>
                         {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
                       </Text>
+                      {mealAllergenViolations(meal, selectedAllergens).length > 0 && (
+                        <Text style={styles.allergenWarning}>
+                          ⚠ SADRŽI ALERGEN ({mealAllergenViolations(meal, selectedAllergens).join(', ')}) —
+                          NE jedi ovaj obrok, klikni &bdquo;Zamijeni&ldquo;
+                        </Text>
+                      )}
                       {!isVolumeCompliant(meal, foodVolume) && (
                         <Text style={styles.volumeWarning}>
                           ⚠ gušći ({mealEnergyDensity(meal).toFixed(1)} kcal/g) nego traženi volumen —
@@ -364,5 +376,6 @@ const styles = StyleSheet.create({
   mealName: { fontSize: 15, fontWeight: '700', color: '#1C2B23', marginTop: 2 },
   mealMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
   volumeWarning: { fontSize: 11, color: '#A15C1E', marginTop: 3, lineHeight: 15 },
+  allergenWarning: { fontSize: 12, color: '#C0392B', fontWeight: '700', marginTop: 3, lineHeight: 16 },
   ingredients: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
 });

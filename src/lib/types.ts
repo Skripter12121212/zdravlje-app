@@ -201,6 +201,106 @@ export const FOOD_VOLUME_LABEL: Record<FoodVolumeLevel, string> = {
   puno: 'Puno (veliki, zasitni obroci)',
 };
 
+/**
+ * 14 EU-standardiziranih alergena (Uredba 1169/2011) — jedine stavke koje imaju smisla kao TVRDA,
+ * bezuvjetna zabrana (0 tolerancije), za razliku od običnog "ne volim" koje ide kroz slobodan
+ * tekst. "keywords" su sinonimi/izvedenice po kojima se sastojak iz AI plana prepoznaje kao taj
+ * alergen (npr. "mliječni proizvodi" mora uhvatiti i "sir"/"jogurt"/"vrhnje", ne samo "mlijeko") —
+ * vidi findMatchedAllergens u lib/allergens.ts, koja uspoređuje normalizirano (bez dijakritika).
+ */
+export interface Allergen {
+  id: string;
+  label: string;
+  keywords: string[];
+}
+
+export const ALLERGENS: Allergen[] = [
+  {
+    id: 'gluten',
+    label: 'Gluten (pšenica, raž, ječam, zob)',
+    keywords: [
+      'gluten', 'psenica', 'pšenica', 'raz', 'raž', 'jecam', 'ječam', 'zob', 'zobene', 'brasno',
+      'brašno', 'kruh', 'pecivo', 'peciva', 'tjestenina', 'tjestenine', 'griz', 'kuskus', 'bulgur',
+      'panko', 'pivo', 'slad', 'kifl', 'tortilj', 'palacink', 'tijesto',
+    ],
+  },
+  {
+    id: 'rakovi',
+    label: 'Rakovi (škampi, jastog, rakovice)',
+    keywords: ['skamp', 'škamp', 'jastog', 'rakovic', 'rakov', 'kozic'],
+  },
+  {
+    id: 'jaja',
+    label: 'Jaja',
+    keywords: ['jaje', 'jaja', 'jajet', 'zumanjak', 'žumanjak', 'bjelanjak', 'majonez', 'kajgana', 'omlet'],
+  },
+  {
+    id: 'riba',
+    label: 'Riba',
+    keywords: [
+      'riba', 'ribe', 'ribl', 'losos', 'tuna', 'oslic', 'oslić', 'bakalar', 'srdel', 'incun',
+      'inćun', 'skusa', 'skuša', 'pastrv', 'brancin', 'orada', 'sardin',
+    ],
+  },
+  {
+    id: 'kikiriki',
+    label: 'Kikiriki',
+    keywords: ['kikiriki', 'arasid', 'arašid', 'kikirikij'],
+  },
+  {
+    id: 'soja',
+    label: 'Soja',
+    keywords: ['soja', 'sojin', 'sojino', 'tofu', 'edamame', 'miso', 'tempeh'],
+  },
+  {
+    id: 'mlijecni',
+    label: 'Mliječni proizvodi (laktoza)',
+    keywords: [
+      'mlijek', 'mlijecn', 'mliječn', 'sir', 'sirom', 'jogurt', 'vrhnj', 'maslac', 'skut', 'kajmak',
+      'pavlak', 'kefir', 'surutk', 'kazein', 'mlacenic', 'mlaćenic', 'mascarpone', 'mozzarella',
+      'parmezan', 'ricotta',
+    ],
+  },
+  {
+    id: 'orasasti',
+    label: 'Orašasti plodovi (bademi, lješnjaci, orasi...)',
+    keywords: [
+      'orasast', 'orašast', 'badem', 'ljesnjak', 'lješnjak', 'oras', 'oraš', 'indijski oras',
+      'pekan', 'brazilski oras', 'pistacij', 'makadamij',
+    ],
+  },
+  {
+    id: 'celer',
+    label: 'Celer',
+    keywords: ['celer'],
+  },
+  {
+    id: 'gorusica',
+    label: 'Gorušica (senf)',
+    keywords: ['gorusic', 'gorušic', 'senf', 'slacic', 'slačic'],
+  },
+  {
+    id: 'sezam',
+    label: 'Sezam',
+    keywords: ['sezam', 'sesam', 'tahini'],
+  },
+  {
+    id: 'sulfiti',
+    label: 'Sulfiti (sumporni dioksid)',
+    keywords: ['sulfit', 'sumporni dioksid', 'suho voce', 'suho voće'],
+  },
+  {
+    id: 'lupina',
+    label: 'Lupina',
+    keywords: ['lupin'],
+  },
+  {
+    id: 'mekusci',
+    label: 'Mekušci (dagnje, kamenice, lignje, hobotnica...)',
+    keywords: ['mekusc', 'mekušc', 'dagnj', 'kamenic', 'lignj', 'hobotnic', 'sipa', 'sipe', 'puz', 'puž'],
+  },
+];
+
 export type MealType = 'dorucak' | 'rucak' | 'vecera' | 'uzina';
 export type StoreDepartment =
   | 'voce_povrce'
