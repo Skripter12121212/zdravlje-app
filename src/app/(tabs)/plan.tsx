@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   addPantryItem,
   deletePantryItem,
+  getCategoryPhotos,
   getMealPlan,
   getPantryItems,
   getProfile,
@@ -37,6 +38,10 @@ import { MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets } from '@/lib/calc';
 import { isDietBreakWeek } from '@/lib/dietBreak';
 import { getDayType } from '@/lib/split';
+import { colors } from '@/lib/theme';
+import { CategoryPhoto } from '@/components/CategoryPhoto';
+import { mealPhotoCategoryById, mealPhotoCategoryId } from '@/lib/mealPhotoCategories';
+import { pickCategoryPhoto } from '@/lib/categoryPhotos';
 import {
   DAY_LABEL_HR,
   DEPARTMENT_LABEL,
@@ -83,6 +88,7 @@ export default function Plan() {
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [categoryPhotos, setCategoryPhotos] = useState<Record<string, string>>({});
 
   const weekStart = weekStartStr(selectedDate);
   const dayOffset = dayOffsetInWeek(selectedDate);
@@ -112,6 +118,7 @@ export default function Plan() {
     const equipmentRaw = await getSetting(db, 'kitchen_equipment');
     setKitchenEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     setPantryItems(await getPantryItems(db));
+    setCategoryPhotos(await getCategoryPhotos(db));
     const existing = await getMealPlan(db, weekStart);
     setPlan(existing?.data ?? null);
 
@@ -251,6 +258,11 @@ export default function Plan() {
     setPantryItems(await getPantryItems(db));
   };
 
+  async function handlePickCategoryPhoto(categoryId: string) {
+    const uri = await pickCategoryPhoto(db, categoryId);
+    if (uri) setCategoryPhotos((prev) => ({ ...prev, [categoryId]: uri }));
+  }
+
   const removePantry = async (id: number) => {
     await deletePantryItem(db, id);
     setPantryItems(await getPantryItems(db));
@@ -268,13 +280,13 @@ export default function Plan() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.dayNav}>
         <TouchableOpacity style={styles.dayNavBtn} onPress={() => selectDate(addDays(selectedDate, -1))}>
-          <Ionicons name="chevron-back" size={22} color="#1C2B23" />
+          <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setCalendarOpen(true)}>
           <Text style={styles.dayLabel}>{dayLabelHr(selectedDate)}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.dayNavBtn} onPress={() => selectDate(addDays(selectedDate, 1))}>
-          <Ionicons name="chevron-forward" size={22} color="#1C2B23" />
+          <Ionicons name="chevron-forward" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         {selectedDate !== todayStr() && (
           <TouchableOpacity style={styles.todayBtn} onPress={() => selectDate(todayStr())}>
@@ -377,7 +389,7 @@ export default function Plan() {
 
             <TouchableOpacity style={styles.generateBtn} onPress={handleGenerate} disabled={loading}>
               {loading ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.dark} />
               ) : (
                 <Text style={styles.generateBtnText}>
                   {plan ? 'Generiraj novi plan za ovaj tjedan' : 'Generiraj tjedni plan'}
@@ -431,7 +443,7 @@ export default function Plan() {
               value={newPantryName}
               onChangeText={setNewPantryName}
               placeholder="Naziv (npr. Piletinska prsa)"
-              placeholderTextColor="#7A8B82"
+              placeholderTextColor={colors.textSecondary}
             />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
               <TextInput
@@ -440,7 +452,7 @@ export default function Plan() {
                 value={newPantryQty}
                 onChangeText={setNewPantryQty}
                 placeholder="Količina (npr. 3 kg)"
-                placeholderTextColor="#7A8B82"
+                placeholderTextColor={colors.textSecondary}
               />
               <TextInput
                 importantForAutofill="no"
@@ -448,7 +460,7 @@ export default function Plan() {
                 value={newPantryPrice}
                 onChangeText={setNewPantryPrice}
                 placeholder="Cijena (€)"
-                placeholderTextColor="#7A8B82"
+                placeholderTextColor={colors.textSecondary}
                 keyboardType="decimal-pad"
               />
             </View>
@@ -534,6 +546,10 @@ export default function Plan() {
                 {day.meals.map((meal, i) => {
                   const key = `${day.day_offset}-${i}`;
                   const expanded = expandedMeal === i;
+                  const photoCategoryId = mealPhotoCategoryId(
+                    meal.name,
+                    meal.ingredients.map((ing) => ing.name)
+                  );
                   return (
                     <View key={i} style={styles.mealBlock}>
                       <View style={styles.mealHeaderRow}>
@@ -543,18 +559,30 @@ export default function Plan() {
                           disabled={swapping === key}
                         >
                           {swapping === key ? (
-                            <ActivityIndicator size="small" color="#2E7D5B" />
+                            <ActivityIndicator size="small" color={colors.primary} />
                           ) : (
                             <Text style={styles.swapBtn}>Zamijeni</Text>
                           )}
                         </TouchableOpacity>
                       </View>
-                      <TouchableOpacity onPress={() => setExpandedMeal(expanded ? null : i)}>
-                        <Text style={styles.mealName}>{meal.name}</Text>
-                        <Text style={styles.mealMeta}>
-                          {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
-                        </Text>
-                      </TouchableOpacity>
+                      <View style={styles.mealMainRow}>
+                        <CategoryPhoto
+                          uri={categoryPhotos[photoCategoryId]}
+                          icon={mealPhotoCategoryById(photoCategoryId).icon}
+                          label={meal.name}
+                          size={56}
+                          onPress={() => handlePickCategoryPhoto(photoCategoryId)}
+                        />
+                        <TouchableOpacity
+                          style={styles.mealMainText}
+                          onPress={() => setExpandedMeal(expanded ? null : i)}
+                        >
+                          <Text style={styles.mealName}>{meal.name}</Text>
+                          <Text style={styles.mealMeta}>
+                            {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                       {mealAllergenViolations(meal, selectedAllergens).length > 0 && (
                         <Text style={styles.allergenWarning}>
                           ⚠ SADRŽI ALERGEN ({mealAllergenViolations(meal, selectedAllergens).join(', ')}) —
@@ -620,7 +648,7 @@ function errorMessage(err: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   dayNav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -628,88 +656,97 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingTop: 12,
     paddingBottom: 4,
-    backgroundColor: '#F4F8F6',
+    backgroundColor: colors.bg,
   },
   dayNavBtn: { padding: 6 },
-  dayLabel: { fontSize: 16, fontWeight: '800', color: '#1C2B23', minWidth: 110, textAlign: 'center' },
+  dayLabel: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, minWidth: 110, textAlign: 'center' },
   todayBtn: {
     position: 'absolute',
     right: 20,
-    backgroundColor: '#E8F2EC',
+    backgroundColor: colors.primaryTint,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  todayBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 12 },
+  todayBtnText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
   container: { padding: 20, gap: 16 },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, gap: 4 },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23', marginBottom: 6 },
-  helperText: { color: '#7A8B82', fontSize: 12 },
-  dietBreakNote: { color: '#A15C1E', fontSize: 12, marginTop: 8, lineHeight: 17 },
-  budgetLine: { color: '#2E7D5B', fontSize: 12, fontWeight: '600', marginTop: 8, lineHeight: 17 },
-  budgetOver: { color: '#C0392B' },
-  fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 16,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginBottom: 6 },
+  helperText: { color: colors.textSecondary, fontSize: 12 },
+  dietBreakNote: { color: colors.warningText, fontSize: 12, marginTop: 8, lineHeight: 17 },
+  budgetLine: { color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 8, lineHeight: 17 },
+  budgetOver: { color: colors.danger },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stepperBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#2E7D5B',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center', color: '#1C2B23' },
+  stepperBtnText: { color: colors.dark, fontSize: 20, fontWeight: '700' },
+  stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center', color: colors.textPrimary },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderWidth: 1,
-    borderColor: '#D7E0DB',
+    borderColor: colors.border,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
   },
-  chipActive: { backgroundColor: '#2E7D5B', borderColor: '#2E7D5B' },
-  chipText: { color: '#1C2B23', fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: '#fff' },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: colors.dark },
   generateBtn: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: colors.primary,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 14,
   },
-  generateBtnText: { color: '#fff', fontWeight: '700' },
+  generateBtnText: { color: colors.dark, fontWeight: '700' },
   panelToggle: {
-    backgroundColor: '#E8F2EC',
+    backgroundColor: colors.primaryTint,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  panelToggleText: { color: '#2E7D5B', fontWeight: '700' },
+  panelToggleText: { color: colors.primary, fontWeight: '700' },
   input: {
-    backgroundColor: '#F4F8F6',
+    backgroundColor: colors.bg,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: '#1C2B23',
+    color: colors.textPrimary,
     marginTop: 8,
   },
   pantryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  pantryText: { color: '#1C2B23', fontSize: 12, flex: 1 },
-  pantryDelete: { color: '#C0392B', fontSize: 14, fontWeight: '700', paddingHorizontal: 6 },
-  departmentTitle: { fontWeight: '700', color: '#1C2B23', marginBottom: 2 },
-  shoppingItem: { color: '#4F6A5C', fontSize: 13, lineHeight: 19 },
-  mealBlock: { borderTopWidth: 1, borderTopColor: '#EEF2F0', paddingVertical: 8 },
+  pantryText: { color: colors.textPrimary, fontSize: 12, flex: 1 },
+  pantryDelete: { color: colors.danger, fontSize: 14, fontWeight: '700', paddingHorizontal: 6 },
+  departmentTitle: { fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+  shoppingItem: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
+  mealBlock: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 8 },
   mealHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  mealType: { fontSize: 12, fontWeight: '700', color: '#7A8B82', textTransform: 'uppercase' },
-  swapBtn: { color: '#2E7D5B', fontSize: 12, fontWeight: '700' },
-  mealName: { fontSize: 15, fontWeight: '700', color: '#1C2B23', marginTop: 2 },
-  mealMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
-  volumeWarning: { fontSize: 11, color: '#A15C1E', marginTop: 3, lineHeight: 15 },
-  allergenWarning: { fontSize: 12, color: '#C0392B', fontWeight: '700', marginTop: 3, lineHeight: 16 },
-  expandHint: { fontSize: 12, color: '#2E7D5B', fontWeight: '600', marginTop: 6 },
-  recipeLabel: { fontSize: 12, fontWeight: '700', color: '#1C2B23' },
-  ingredients: { fontSize: 12, color: '#4F6A5C', marginTop: 4, lineHeight: 17 },
-  recipeText: { fontSize: 13, color: '#1C2B23', marginTop: 4, lineHeight: 19 },
+  mealMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+  mealMainText: { flex: 1 },
+  mealType: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, textTransform: 'uppercase' },
+  swapBtn: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  mealName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 2 },
+  mealMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  volumeWarning: { fontSize: 11, color: colors.warningText, marginTop: 3, lineHeight: 15 },
+  allergenWarning: { fontSize: 12, color: colors.danger, fontWeight: '700', marginTop: 3, lineHeight: 16 },
+  expandHint: { fontSize: 12, color: colors.primary, fontWeight: '600', marginTop: 6 },
+  recipeLabel: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+  ingredients: { fontSize: 12, color: colors.textMuted, marginTop: 4, lineHeight: 17 },
+  recipeText: { fontSize: 13, color: colors.textPrimary, marginTop: 4, lineHeight: 19 },
 });

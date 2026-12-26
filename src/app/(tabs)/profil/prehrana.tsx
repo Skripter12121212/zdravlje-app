@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   segmentText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500', textAlign: 'center' },
-  segmentTextActive: { color: '#fff' },
+  segmentTextActive: { color: colors.dark },
   allergenChip: {
     paddingVertical: 8,
     paddingHorizontal: 12,
