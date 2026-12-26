@@ -18,7 +18,10 @@ const MUSCLE_GROUPS_BY_TYPE: Record<Exclude<DayType, 'odmor'>, string[]> = {
   guraj: ['Prsa', 'Ramena', 'Triceps'],
   vuci: ['Leđa', 'Biceps'],
   noge: ['Noge', 'Guzica', 'Listovi'],
-  cijelo_tijelo: ['Prsa', 'Noge', 'Leđa', 'Ramena'],
+  // Sve skupine (ne samo 4 "glavne") — cijelo_tijelo se koristi i za nadopunu frekvencije kod
+  // 3-7 treninga tjedno (vidi SPLIT_BY_DAYS), pa mora pokriti i triceps/biceps/guzicu/listove,
+  // inače bi te skupine ostale na 1x tjedno dok ostale dobiju 2x+.
+  cijelo_tijelo: ['Prsa', 'Leđa', 'Noge', 'Ramena', 'Guzica', 'Biceps', 'Triceps', 'Listovi'],
 };
 
 /** Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga (može više odjednom). */
@@ -35,13 +38,25 @@ export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Listovi: 'Listovi (potkoljenice)',
 };
 
-/** Raspored po danima u tjednu (0 = ponedjeljak ... 6 = nedjelja), ovisno o broju treninga tjedno. */
+/**
+ * Raspored po danima u tjednu (0 = ponedjeljak ... 6 = nedjelja), ovisno o broju treninga tjedno.
+ *
+ * Dizajnirano tako da SVAKA mišićna skupina dođe na red barem 2x tjedno (ne samo 1x kao kod
+ * klasičnog guraj/vuci/noge rasporeda) — meta-analize (Schoenfeld i sur. 2016) pokazuju da je
+ * frekvencija 2x tjedno pouzdano bolja za rast mišića od 1x tjedno kod izjednačenog volumena.
+ * "cijelo_tijelo" (pokriva SVE skupine, vidi MUSCLE_GROUPS_BY_TYPE) se koristi kao nadopuna
+ * frekvencije kad dani ne dijele se čisto na dvostruki guraj/vuci/noge (što traži 6 dana):
+ *   3 dana → 3x cijelo_tijelo = svaka skupina 3x tjedno (ravnomjerno, bez potrebe za rotacijom).
+ *   4 dana → guraj+vuci+noge+cijelo_tijelo = svaka skupina točno 2x tjedno.
+ *   5 dana → guraj+vuci+noge+2x cijelo_tijelo = svaka skupina 3x tjedno.
+ *   6-7 dana → dvostruki guraj/vuci/noge (+cijelo_tijelo kod 7) već je ravnomjerno 2x/3x tjedno.
+ */
 const SPLIT_BY_DAYS: Record<number, DayType[]> = {
   1: ['cijelo_tijelo', 'odmor', 'odmor', 'odmor', 'odmor', 'odmor', 'odmor'],
   2: ['cijelo_tijelo', 'odmor', 'odmor', 'cijelo_tijelo', 'odmor', 'odmor', 'odmor'],
-  3: ['guraj', 'odmor', 'vuci', 'odmor', 'noge', 'odmor', 'odmor'],
+  3: ['cijelo_tijelo', 'odmor', 'cijelo_tijelo', 'odmor', 'cijelo_tijelo', 'odmor', 'odmor'],
   4: ['guraj', 'vuci', 'odmor', 'noge', 'cijelo_tijelo', 'odmor', 'odmor'],
-  5: ['guraj', 'vuci', 'noge', 'odmor', 'guraj', 'vuci', 'odmor'],
+  5: ['guraj', 'vuci', 'odmor', 'noge', 'cijelo_tijelo', 'odmor', 'cijelo_tijelo'],
   6: ['guraj', 'vuci', 'noge', 'guraj', 'vuci', 'noge', 'odmor'],
   7: ['guraj', 'vuci', 'noge', 'guraj', 'vuci', 'noge', 'cijelo_tijelo'],
 };
