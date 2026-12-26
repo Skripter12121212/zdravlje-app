@@ -53,9 +53,12 @@ export const FOCUS_GROUP_LABEL: Record<string, string> = {
  * frekvencija 2x tjedno pouzdano bolja za rast mišića od 1x tjedno kod izjednačenog volumena.
  * "cijelo_tijelo" (pokriva SVE skupine, vidi MUSCLE_GROUPS_BY_TYPE) se koristi kao nadopuna
  * frekvencije kad dani ne dijele se čisto na dvostruki guraj/vuci/noge (što traži 6 dana):
- *   3 dana → 3x cijelo_tijelo = svaka skupina 3x tjedno (ravnomjerno, bez potrebe za rotacijom).
+ *   3 dana → 3x cijelo_tijelo, svaka sesija rotira PODSKUP od 8 skupina (vidi
+ *     CIJELO_TIJELO_VARIANTS) tako da svaka skupina ipak dođe na red 2x tjedno, a da svaka
+ *     pojedinačna sesija ostane kraća (ne mora svaki put raditi svih 8 skupina odjednom).
  *   4 dana → guraj+vuci+noge+cijelo_tijelo = svaka skupina točno 2x tjedno.
- *   5 dana → guraj+vuci+noge+2x cijelo_tijelo = svaka skupina 3x tjedno.
+ *   5 dana → guraj+vuci+noge+2x cijelo_tijelo, gdje te 2 sesije dijele 8 skupina na pola
+ *     (vidi CIJELO_TIJELO_VARIANTS) — svaka skupina točno 2x tjedno (dedicirani dan + 1 polovica).
  *   6-7 dana → dvostruki guraj/vuci/noge (+cijelo_tijelo kod 7) već je ravnomjerno 2x/3x tjedno.
  */
 const SPLIT_BY_DAYS: Record<number, DayType[]> = {
@@ -74,6 +77,39 @@ export function getDayType(daysPerWeek: number, dateStr: string): DayType {
   const date = new Date(y, m - 1, d);
   const weekdayIndex = (date.getDay() + 6) % 7; // 0 = ponedjeljak
   return SPLIT_BY_DAYS[clamped][weekdayIndex];
+}
+
+/**
+ * Podskupovi 8 skupina za rotaciju cijelo_tijelo sesija — svaka skupina preskočena NAJVIŠE
+ * jednom unutar tjednog niza varijanti, pa svaka i dalje dođe na red barem 2x tjedno (vidi
+ * SPLIT_BY_DAYS dokumentaciju). Postoji samo za broj dana gdje se cijelo_tijelo ponavlja 2+ puta
+ * BEZ dediciranog dana po skupini (3 dana) ili gdje postoji dedicirani dan pa treba samo
+ * nadopuniti ostatak (5 dana) — kod 1/2/4/6/7 dana se koristi puna lista svih 8 skupina.
+ */
+const CIJELO_TIJELO_VARIANTS: Record<number, string[][]> = {
+  3: [
+    ['Noge', 'Ramena', 'Guzica', 'Biceps', 'Triceps', 'Listovi'],
+    ['Prsa', 'Leđa', 'Biceps', 'Triceps', 'Listovi'],
+    ['Prsa', 'Leđa', 'Noge', 'Ramena', 'Guzica'],
+  ],
+  5: [
+    ['Prsa', 'Leđa', 'Noge', 'Ramena'],
+    ['Guzica', 'Biceps', 'Triceps', 'Listovi'],
+  ],
+};
+
+/** Koja je po redu (0-indeksirano) cijelo_tijelo sesija ovaj tjedan, za dani broj dana/tjedan. */
+function getCijeloTijeloOccurrenceIndex(daysPerWeek: number, dateStr: string): number {
+  const clamped = Math.min(7, Math.max(1, daysPerWeek));
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const weekdayIndex = (date.getDay() + 6) % 7;
+  const template = SPLIT_BY_DAYS[clamped];
+  let occurrence = -1;
+  for (let i = 0; i <= weekdayIndex; i++) {
+    if (template[i] === 'cijelo_tijelo') occurrence++;
+  }
+  return Math.max(0, occurrence);
 }
 
 function filterByEquipment(exercises: Exercise[], equipment?: string[] | null): Exercise[] {
@@ -181,11 +217,23 @@ export function getExercisesForDayType(
     focusGroups?: string[] | null;
     minutesAvailable?: number | null;
     equipment?: string[] | null;
+    /** Potrebno samo za rotaciju cijelo_tijelo podskupova (vidi CIJELO_TIJELO_VARIANTS). */
+    daysPerWeek?: number | null;
+    date?: string | null;
   }
 ): Exercise[] {
   if (dayType === 'odmor') return [];
   if (options?.minutesAvailable === 0) return [];
-  const groups = MUSCLE_GROUPS_BY_TYPE[dayType];
+
+  let groups = MUSCLE_GROUPS_BY_TYPE[dayType];
+  if (dayType === 'cijelo_tijelo' && options?.daysPerWeek != null && options?.date != null) {
+    const variants = CIJELO_TIJELO_VARIANTS[options.daysPerWeek];
+    if (variants) {
+      const occurrence = getCijeloTijeloOccurrenceIndex(options.daysPerWeek, options.date);
+      groups = variants[occurrence % variants.length];
+    }
+  }
+
   const available = filterByEquipment(exercises, options?.equipment);
 
   let perGroupLimit = dayType === 'cijelo_tijelo' ? 1 : 2;

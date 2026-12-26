@@ -247,6 +247,8 @@ export default function Trening() {
         focusGroups,
         minutesAvailable: trainingMinutes,
         equipment: equipmentFilter,
+        daysPerWeek: profile.days_per_week,
+        date,
       }).map((e) => exercises.find((x) => x.id === substitutions[e.id]) ?? e)
     : [];
 
