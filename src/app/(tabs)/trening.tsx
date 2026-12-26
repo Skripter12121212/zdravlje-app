@@ -41,6 +41,7 @@ import { CoreCircuitModal } from '@/components/CoreCircuitModal';
 import { getCoreCircuitTier, nextCoreCircuitTier } from '@/lib/coreCircuit';
 import { recommendedRirTarget } from '@/lib/rir';
 import { nextSetSuggestion } from '@/lib/autoregulation';
+import { getWarmupSets } from '@/lib/warmup';
 import { recommendedRestSeconds, formatRestTime } from '@/lib/restTimer';
 import { suggestNextSession, type Suggestion } from '@/lib/progression';
 import {
@@ -269,6 +270,10 @@ export default function Trening() {
   const lastLoggedSet = setsForSelected[setsForSelected.length - 1] ?? null;
   const liveSetSuggestion =
     selected && lastLoggedSet ? nextSetSuggestion(selected, lastLoggedSet, rirTargetForSelected) : null;
+  const warmupSets =
+    selected && setsForSelected.length === 0
+      ? getWarmupSets(deloadWeightForSelected ?? suggestion?.weight_kg ?? 0, selected.increment_kg)
+      : [];
 
   const exercisesDoneToday = Array.from(new Set(sessionSets.map((s) => s.exercise_id)))
     .map((id) => exercises.find((e) => e.id === id))
@@ -316,6 +321,16 @@ export default function Trening() {
             </Text>
             {rirTargetForSelected && (
               <Text style={styles.suggestionSets}>Cilj RIR za sljedeću seriju: {rirTargetForSelected}</Text>
+            )}
+            {warmupSets.length > 0 && (
+              <View style={styles.warmupBox}>
+                <Text style={styles.warmupTitle}>Zagrijavanje prije prve radne serije</Text>
+                {warmupSets.map((w, i) => (
+                  <Text key={i} style={styles.warmupItem}>
+                    {i + 1}. serija: {w.weight_kg} kg × {w.reps} ponavljanja
+                  </Text>
+                ))}
+              </View>
             )}
             {suggestion.plateau && (
               <TouchableOpacity
@@ -797,6 +812,9 @@ const styles = StyleSheet.create({
   },
   cuesTitle: { color: '#1C2B23', fontWeight: '800', fontSize: 13, marginBottom: 4 },
   cuesItem: { color: '#4F6A5C', fontSize: 13, lineHeight: 18 },
+  warmupBox: { marginTop: 6, gap: 2 },
+  warmupTitle: { color: '#1C2B23', fontWeight: '700', fontSize: 12 },
+  warmupItem: { color: '#7A8B82', fontSize: 12 },
   form: { paddingHorizontal: 20, gap: 10, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 10 },
   third: { flex: 1 },
