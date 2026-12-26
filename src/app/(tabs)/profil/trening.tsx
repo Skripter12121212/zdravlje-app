@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: '#fff' },
+  chipTextActive: { color: colors.dark },
   dayMinutesRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -362,6 +362,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  stepperBtnText: { color: colors.dark, fontSize: 16, fontWeight: '700' },
   stepperValueSmall: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, minWidth: 32, textAlign: 'center' },
 });

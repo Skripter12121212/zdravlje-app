@@ -1,12 +1,13 @@
 import { Stack } from 'expo-router';
+import { colors } from '@/lib/theme';
 
 export default function ProfilStackLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: '#F4F8F6' },
-        headerTitleStyle: { color: '#1C2B23', fontWeight: '700' },
-        headerTintColor: '#2E7D5B',
+        headerStyle: { backgroundColor: colors.card },
+        headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
+        headerTintColor: colors.primary,
       }}
     >
       <Stack.Screen name="index" options={{ title: 'Postavke' }} />

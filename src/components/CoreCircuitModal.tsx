@@ -3,6 +3,7 @@ import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buildCoreCircuitSequence, type CoreCircuitTier } from '@/lib/coreCircuit';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
+import { colors } from '@/lib/theme';
 
 const PREVIEW_SECONDS = 10;
 const RATING_LABELS: Record<number, string> = {
@@ -119,19 +120,19 @@ function CoreCircuitRunner({ tierDef, onFinish, onCancel }: Omit<Props, 'visible
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#1C2B23' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   cancelRow: { padding: 20 },
-  cancelText: { color: '#D7E6DC', fontWeight: '700' },
+  cancelText: { color: colors.textSecondary, fontWeight: '700' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
-  roundText: { color: '#A6B5AC', fontSize: 13, fontWeight: '600' },
-  phaseLabel: { color: '#D7E6DC', fontSize: 15, fontWeight: '700', marginTop: 4 },
-  exerciseName: { color: '#fff', fontSize: 24, fontWeight: '800', textAlign: 'center', marginTop: 6 },
-  seconds: { color: '#fff', fontSize: 64, fontWeight: '800', marginVertical: 12 },
-  ratingTitle: { color: '#fff', fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 20 },
+  roundText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  phaseLabel: { color: colors.textSecondary, fontSize: 15, fontWeight: '700', marginTop: 4 },
+  exerciseName: { color: colors.textPrimary, fontSize: 24, fontWeight: '800', textAlign: 'center', marginTop: 6 },
+  seconds: { color: colors.primary, fontSize: 64, fontWeight: '800', marginVertical: 12 },
+  ratingTitle: { color: colors.textPrimary, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 20 },
   ratingRow: { gap: 10, width: '100%' },
   ratingBtn: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 14,
     flexDirection: 'row',
@@ -139,6 +140,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  ratingNumber: { color: '#fff', fontWeight: '800', fontSize: 18 },
-  ratingLabel: { color: '#D7E6DC', fontWeight: '600', fontSize: 14 },
+  ratingNumber: { color: colors.dark, fontWeight: '800', fontSize: 18 },
+  ratingLabel: { color: colors.dark, fontWeight: '600', fontSize: 14 },
 });

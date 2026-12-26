@@ -24,6 +24,7 @@ import {
   type MealIngredient,
 } from '@/lib/ai';
 import { MEAL_TYPE_LABEL, type MealType, type PlannedMeal } from '@/lib/types';
+import { colors } from '@/lib/theme';
 
 function errorMessage(err: unknown): string {
   if (err instanceof MissingApiKeyError) return err.message;
@@ -170,7 +171,7 @@ export function AddMealModal({
             </TouchableOpacity>
             <TouchableOpacity style={styles.sourceBtn} onPress={handleSlikajObrok} disabled={estimating}>
               {estimating ? (
-                <ActivityIndicator color="#2E7D5B" />
+                <ActivityIndicator color={colors.primary} />
               ) : (
                 <Text style={styles.sourceBtnText}>📷 Slikaj</Text>
               )}
@@ -213,7 +214,7 @@ export function AddMealModal({
 
           <TouchableOpacity style={styles.addBtn} onPress={handleSave} disabled={saving}>
             {saving ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.dark} />
             ) : (
               <Text style={styles.addBtnText}>Spremi</Text>
             )}
@@ -294,7 +295,7 @@ export function AddMealModal({
                 disabled={calculating}
               >
                 {calculating ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.dark} />
                 ) : (
                   <Text style={styles.addBtnText}>Izračunaj</Text>
                 )}
@@ -312,50 +313,50 @@ export function AddMealModal({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   form: { padding: 20, gap: 10 },
-  title: { fontSize: 20, fontWeight: '800', color: '#1C2B23', marginBottom: 4, paddingHorizontal: 20 },
+  title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary, marginBottom: 4, paddingHorizontal: 20 },
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   input: {
     borderWidth: 1,
-    borderColor: '#D7E0DB',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#1C2B23',
-    backgroundColor: '#fff',
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
   },
-  sourceLabel: { color: '#4F6A5C', fontSize: 12, fontWeight: '600', marginTop: 2 },
+  sourceLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 2 },
   sourceRow: { flexDirection: 'row', gap: 8 },
   sourceBtn: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#2E7D5B',
+    borderColor: colors.primary,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
   },
-  sourceBtnDisabled: { borderColor: '#D7E0DB', opacity: 0.5 },
-  sourceBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 12 },
+  sourceBtnDisabled: { borderColor: colors.border, opacity: 0.5 },
+  sourceBtnText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
   addBtn: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: colors.primary,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  addBtnText: { color: '#fff', fontWeight: '700' },
+  addBtnText: { color: colors.dark, fontWeight: '700' },
   closeBtn: { paddingVertical: 14, alignItems: 'center' },
-  closeBtnText: { color: '#7A8B82', fontWeight: '600' },
+  closeBtnText: { color: colors.textSecondary, fontWeight: '600' },
   list: { padding: 20, gap: 10 },
-  empty: { textAlign: 'center', color: '#7A8B82', marginTop: 24 },
-  mealName: { fontSize: 15, fontWeight: '700', color: '#1C2B23' },
-  mealMeta: { fontSize: 12, color: '#7A8B82', marginTop: 2 },
-  planRow: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 2, marginBottom: 8 },
+  empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 24 },
+  mealName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+  mealMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  planRow: { backgroundColor: colors.card, borderRadius: 12, padding: 14, gap: 2, marginBottom: 8 },
   ingredientName: { flex: 2 },
   ingredientQty: { flex: 1 },
   addRowBtn: { alignSelf: 'flex-start', paddingVertical: 6 },
-  addRowBtnText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  addRowBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
 });

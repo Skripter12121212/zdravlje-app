@@ -7,6 +7,7 @@ import { getDailySummaries, type DaySummary } from '@/db/queries';
 import { toDateStr } from '@/lib/date';
 import { getDayStatus, type DayStatus } from '@/lib/dayStatus';
 import type { Profile } from '@/lib/types';
+import { colors } from '@/lib/theme';
 
 const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 const MONTH_LABELS = [
@@ -16,9 +17,14 @@ const MONTH_LABELS = [
 
 const STATUS_COLOR: Record<DayStatus, string | undefined> = {
   none: undefined,
-  empty: '#F7D4CE',
-  partial: '#FBE3B6',
-  full: '#C7E8D4',
+  empty: 'rgba(224,87,76,0.22)',
+  partial: 'rgba(224,149,74,0.25)',
+  full: 'rgba(212,175,106,0.28)',
+};
+const LEGEND_DOT_COLOR: Record<Exclude<DayStatus, 'none'>, string> = {
+  empty: colors.danger,
+  partial: colors.warning,
+  full: colors.primary,
 };
 
 interface Props {
@@ -86,13 +92,13 @@ function CalendarPickerContent({
         <SafeAreaView style={styles.sheet} edges={['bottom']}>
           <View style={styles.header}>
             <TouchableOpacity onPress={() => changeMonth(-1)}>
-              <Ionicons name="chevron-back" size={22} color="#2E7D5B" />
+              <Ionicons name="chevron-back" size={22} color={colors.primary} />
             </TouchableOpacity>
             <Text style={styles.headerLabel}>
               {MONTH_LABELS[month]} {year}.
             </Text>
             <TouchableOpacity onPress={() => changeMonth(1)}>
-              <Ionicons name="chevron-forward" size={22} color="#2E7D5B" />
+              <Ionicons name="chevron-forward" size={22} color={colors.primary} />
             </TouchableOpacity>
           </View>
 
@@ -131,9 +137,9 @@ function CalendarPickerContent({
           ))}
 
           <View style={styles.legend}>
-            <LegendItem color={STATUS_COLOR.full!} label="Cilj ispunjen" />
-            <LegendItem color={STATUS_COLOR.partial!} label="Djelomično" />
-            <LegendItem color={STATUS_COLOR.empty!} label="Ništa odrađeno" />
+            <LegendItem color={LEGEND_DOT_COLOR.full} label="Cilj ispunjen" />
+            <LegendItem color={LEGEND_DOT_COLOR.partial} label="Djelomično" />
+            <LegendItem color={LEGEND_DOT_COLOR.empty} label="Ništa odrađeno" />
           </View>
 
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
@@ -157,15 +163,15 @@ function LegendItem({ color, label }: { color: string; label: string }) {
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  headerLabel: { fontSize: 17, fontWeight: '800', color: '#1C2B23' },
+  headerLabel: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
   weekdayRow: { flexDirection: 'row', marginBottom: 4 },
-  weekdayLabel: { flex: 1, textAlign: 'center', fontSize: 12, color: '#7A8B82', fontWeight: '600' },
+  weekdayLabel: { flex: 1, textAlign: 'center', fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
   weekRow: { flexDirection: 'row' },
   dayCell: {
     flex: 1,
@@ -175,13 +181,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayCellSelected: { borderWidth: 2, borderColor: '#2E7D5B' },
-  dayText: { fontSize: 14, color: '#1C2B23', fontWeight: '600' },
-  dayTextSelected: { color: '#2E7D5B', fontWeight: '800' },
+  dayCellSelected: { borderWidth: 2, borderColor: colors.primary },
+  dayText: { fontSize: 14, color: colors.textPrimary, fontWeight: '600' },
+  dayTextSelected: { color: colors.primary, fontWeight: '800' },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 14 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendLabel: { fontSize: 11, color: '#4F6A5C' },
+  legendLabel: { fontSize: 11, color: colors.textMuted },
   closeBtn: { paddingVertical: 14, alignItems: 'center', marginTop: 10 },
-  closeBtnText: { color: '#2E7D5B', fontWeight: '700' },
+  closeBtnText: { color: colors.primary, fontWeight: '700' },
 });

@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   segmentText: { color: colors.textPrimary, fontSize: 13, fontWeight: '500' },
-  segmentTextActive: { color: '#fff' },
+  segmentTextActive: { color: colors.dark },
   saveBtn: {
     backgroundColor: colors.primary,
     borderRadius: 12,
@@ -161,5 +161,5 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: '#fff', fontWeight: '700' },
+  saveBtnText: { color: colors.dark, fontWeight: '700' },
 });

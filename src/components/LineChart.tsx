@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import { colors } from '@/lib/theme';
 
 interface Point {
   label: string;
@@ -10,7 +11,7 @@ const WIDTH = 320;
 const HEIGHT = 160;
 const PADDING = 24;
 
-export function LineChart({ points, color = '#2E7D5B' }: { points: Point[]; color?: string }) {
+export function LineChart({ points, color = colors.primary }: { points: Point[]; color?: string }) {
   if (points.length < 2) {
     return (
       <View style={styles.empty}>
@@ -38,7 +39,7 @@ export function LineChart({ points, color = '#2E7D5B' }: { points: Point[]; colo
   return (
     <View>
       <Svg width={WIDTH} height={HEIGHT}>
-        <Line x1={PADDING} y1={HEIGHT - PADDING} x2={WIDTH - PADDING} y2={HEIGHT - PADDING} stroke="#D7E0DB" strokeWidth={1} />
+        <Line x1={PADDING} y1={HEIGHT - PADDING} x2={WIDTH - PADDING} y2={HEIGHT - PADDING} stroke={colors.border} strokeWidth={1} />
         <Polyline points={polylinePoints} fill="none" stroke={color} strokeWidth={2.5} />
         {coords.map((c, i) => (
           <Circle key={i} cx={c.x} cy={c.y} r={4} fill={color} />
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyText: {
-    color: '#7A8B82',
+    color: colors.textSecondary,
   },
   labels: {
     flexDirection: 'row',
@@ -68,6 +69,6 @@ const styles = StyleSheet.create({
   },
   labelText: {
     fontSize: 12,
-    color: '#7A8B82',
+    color: colors.textSecondary,
   },
 });

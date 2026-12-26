@@ -39,6 +39,7 @@ import {
 import { describeProgressPhotos, MissingApiKeyError } from '@/lib/ai';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
+import { colors } from '@/lib/theme';
 import {
   MEASUREMENT_FIELDS,
   MEASUREMENT_LABEL,
@@ -303,7 +304,7 @@ export default function Napredak() {
               </TouchableOpacity>
             ))}
           </View>
-          <LineChart points={measurementChartPoints} color="#E07A3F" />
+          <LineChart points={measurementChartPoints} color={colors.warning} />
         </View>
 
         {latest && previous && (
@@ -336,7 +337,7 @@ export default function Napredak() {
                   disabled={analyzingPhotos}
                 >
                   {analyzingPhotos ? (
-                    <ActivityIndicator color="#2E7D5B" />
+                    <ActivityIndicator color={colors.primary} />
                   ) : (
                     <Text style={styles.photoBtnSmallText}>
                       {photoAnalysis ? 'Analiziraj ponovno (AI)' : 'Opiši razliku (AI)'}
@@ -436,66 +437,73 @@ export default function Napredak() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4F8F6' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   container: { padding: 20, gap: 16 },
-  newBtn: { backgroundColor: '#2E7D5B', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  newBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, gap: 10 },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23' },
+  newBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  newBtnText: { color: colors.dark, fontWeight: '700', fontSize: 15 },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 16,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#EEF2F0',
+    borderTopColor: colors.border,
   },
-  statsLabel: { color: '#4F6A5C', fontSize: 13 },
-  statsValue: { color: '#1C2B23', fontWeight: '700', fontSize: 13 },
-  empty: { color: '#7A8B82' },
+  statsLabel: { color: colors.textMuted, fontSize: 13 },
+  statsValue: { color: colors.textPrimary, fontWeight: '700', fontSize: 13 },
+  empty: { color: colors.textSecondary },
   compareRow: { flexDirection: 'row', gap: 12 },
   compareCol: { flex: 1, alignItems: 'center', gap: 6 },
-  compareLabel: { fontSize: 12, color: '#7A8B82' },
+  compareLabel: { fontSize: 12, color: colors.textSecondary },
   comparePhoto: { width: '100%', height: 180, borderRadius: 10 },
-  noPhoto: { backgroundColor: '#EEF2F0' },
+  noPhoto: { backgroundColor: colors.cardElevated },
   historyRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 8,
     borderTopWidth: 1,
-    borderTopColor: '#EEF2F0',
+    borderTopColor: colors.border,
   },
-  historyDate: { color: '#1C2B23', fontWeight: '600' },
-  historyMeta: { color: '#4F6A5C' },
-  helperText: { fontSize: 12, color: '#7A8B82', marginTop: 4, lineHeight: 17 },
-  errorText: { fontSize: 12, color: '#C0392B', marginTop: 4 },
+  historyDate: { color: colors.textPrimary, fontWeight: '600' },
+  historyMeta: { color: colors.textMuted },
+  helperText: { fontSize: 12, color: colors.textSecondary, marginTop: 4, lineHeight: 17 },
+  errorText: { fontSize: 12, color: colors.danger, marginTop: 4 },
   photoBtnSmall: { alignSelf: 'flex-start', marginTop: 10 },
-  photoBtnSmallText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  photoBtnSmallText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   disabledBtn: { opacity: 0.6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#F4F1EC' },
-  chipActive: { backgroundColor: '#FBE4D2' },
-  chipText: { color: '#7A8B82', fontSize: 12, fontWeight: '600' },
-  chipTextActive: { color: '#E07A3F' },
-  sectionLabel: { fontSize: 13, fontWeight: '700', color: '#1C2B23', marginTop: 6 },
-  fieldHint: { fontSize: 11, color: '#7A8B82', marginBottom: 2 },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.cardElevated },
+  chipActive: { backgroundColor: colors.warningTint },
+  chipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  chipTextActive: { color: colors.warning },
+  sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textPrimary, marginTop: 6 },
+  fieldHint: { fontSize: 11, color: colors.textSecondary, marginBottom: 2 },
   modalContent: { padding: 20, gap: 12 },
-  modalTitle: { fontSize: 22, fontWeight: '800', color: '#1C2B23', marginBottom: 6 },
+  modalTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 6 },
   input: {
     borderWidth: 1,
-    borderColor: '#D7E0DB',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: '#1C2B23',
-    backgroundColor: '#fff',
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
   },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   photoThumb: { width: 56, height: 56, borderRadius: 10 },
-  photoLabel: { fontSize: 15, color: '#1C2B23', fontWeight: '600' },
-  saveBtn: { backgroundColor: '#2E7D5B', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 10 },
-  saveBtnText: { color: '#fff', fontWeight: '700' },
+  photoLabel: { fontSize: 15, color: colors.textPrimary, fontWeight: '600' },
+  saveBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 10 },
+  saveBtnText: { color: colors.dark, fontWeight: '700' },
   cancelBtn: { paddingVertical: 12, alignItems: 'center' },
-  cancelBtnText: { color: '#7A8B82', fontWeight: '600' },
+  cancelBtnText: { color: colors.textSecondary, fontWeight: '600' },
 });

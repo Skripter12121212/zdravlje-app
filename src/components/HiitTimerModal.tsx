@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HIIT_REST_SECONDS, HIIT_ROUNDS, HIIT_WORK_SECONDS, hiitTotalMinutes } from '@/lib/hiit';
+import { colors } from '@/lib/theme';
 
 interface Props {
   visible: boolean;
@@ -81,13 +82,13 @@ function HiitRunner({ onFinish, onCancel }: Omit<Props, 'visible'>) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#1C2B23' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   cancelRow: { padding: 20 },
-  cancelText: { color: '#D7E6DC', fontWeight: '700' },
+  cancelText: { color: colors.textSecondary, fontWeight: '700' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
-  roundText: { color: '#A6B5AC', fontSize: 13, fontWeight: '600' },
-  phaseLabel: { color: '#D7E6DC', fontSize: 18, fontWeight: '800', marginTop: 4 },
-  seconds: { color: '#fff', fontSize: 64, fontWeight: '800', marginVertical: 12 },
-  hint: { color: '#A6B5AC', fontSize: 13, textAlign: 'center' },
+  roundText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  phaseLabel: { color: colors.textSecondary, fontSize: 18, fontWeight: '800', marginTop: 4 },
+  seconds: { color: colors.primary, fontSize: 64, fontWeight: '800', marginVertical: 12 },
+  hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
 });

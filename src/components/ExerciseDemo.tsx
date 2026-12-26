@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { EXERCISE_DEMO_IMAGES } from '@/lib/exerciseDemo';
+import { colors } from '@/lib/theme';
 
 const FRAME_INTERVAL_MS = 700;
 
@@ -28,12 +29,12 @@ export function ExerciseDemo({ exerciseName }: { exerciseName: string }) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#EAF4EF',
+    backgroundColor: colors.primaryTint,
     borderRadius: 12,
     padding: 12,
     alignItems: 'center',
     marginBottom: 16,
   },
-  image: { width: '100%', height: 220, borderRadius: 8, backgroundColor: '#fff' },
-  hint: { fontSize: 12, color: '#4F6A5C', marginTop: 8 },
+  image: { width: '100%', height: 220, borderRadius: 8, backgroundColor: colors.card },
+  hint: { fontSize: 12, color: colors.textMuted, marginTop: 8 },
 });

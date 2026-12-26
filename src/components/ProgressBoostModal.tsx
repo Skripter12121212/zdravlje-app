@@ -2,6 +2,7 @@ import { Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatDateHr } from '@/lib/date';
 import type { CheckIn } from '@/lib/types';
+import { colors } from '@/lib/theme';
 
 interface Props {
   visible: boolean;
@@ -76,25 +77,25 @@ export function ProgressBoostModal({ visible, firstCheckIn, latestCheckIn, quote
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(28,43,35,0.96)' },
+  overlay: { flex: 1, backgroundColor: 'rgba(11,11,13,0.97)' },
   safe: { flex: 1, padding: 24, justifyContent: 'center', gap: 20 },
-  title: { color: '#fff', fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  title: { color: colors.textPrimary, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   photoRow: { flexDirection: 'row', gap: 12, justifyContent: 'center' },
   photoCol: { alignItems: 'center', gap: 8, flex: 1, maxWidth: 180 },
-  photoLabel: { color: '#D7E6DC', fontSize: 12 },
+  photoLabel: { color: colors.textSecondary, fontSize: 12 },
   photo: { width: '100%', height: 220, borderRadius: 14 },
-  noPhoto: { backgroundColor: '#2F4237' },
-  weightText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  quote: { color: '#D7E6DC', fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  planBox: { backgroundColor: '#2F4237', borderRadius: 12, padding: 14 },
-  planLabel: { color: '#A6C9B5', fontSize: 12, fontWeight: '700', marginBottom: 4 },
-  planText: { color: '#fff', fontSize: 14, lineHeight: 20 },
+  noPhoto: { backgroundColor: colors.cardElevated },
+  weightText: { color: colors.textPrimary, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  quote: { color: colors.textSecondary, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  planBox: { backgroundColor: colors.cardElevated, borderRadius: 12, padding: 14 },
+  planLabel: { color: colors.primary, fontSize: 12, fontWeight: '700', marginBottom: 4 },
+  planText: { color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
   btn: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
-  btnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  btnText: { color: colors.dark, fontWeight: '700', fontSize: 15 },
 });
