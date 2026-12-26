@@ -229,7 +229,7 @@ ${TASTE_INSTRUCTION}
  * ekranu. */
 export function weeklyPlanCost(data: Pick<MealPlanData, 'days'>): number {
   return data.days.reduce(
-    (sum, day) => sum + day.meals.reduce((daySum, meal) => daySum + meal.estimated_price_eur, 0),
+    (sum, day) => sum + day.meals.reduce((daySum, meal) => daySum + (meal.estimated_price_eur ?? 0), 0),
     0
   );
 }

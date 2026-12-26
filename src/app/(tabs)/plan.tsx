@@ -318,8 +318,8 @@ export default function Plan() {
                       </View>
                       <Text style={styles.mealName}>{meal.name}</Text>
                       <Text style={styles.mealMeta}>
-                        {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti · ~
-                        {meal.estimated_price_eur.toFixed(2)} €
+                        {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
+                        {meal.estimated_price_eur != null ? ` · ~${meal.estimated_price_eur.toFixed(2)} €` : ''}
                       </Text>
                       {mealAllergenViolations(meal, selectedAllergens).length > 0 && (
                         <Text style={styles.allergenWarning}>
