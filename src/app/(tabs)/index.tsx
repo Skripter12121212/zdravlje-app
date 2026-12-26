@@ -41,7 +41,7 @@ import {
 } from '@/db/queries';
 import { analyzeCreatineProduct, MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets, cardioGoalMinutes, waterGoalMl } from '@/lib/calc';
-import { DEFICIT_WEEKS_BEFORE_BREAK, weeksInDeficit } from '@/lib/dietBreak';
+import { DEFICIT_WEEKS_BEFORE_BREAK, isDietBreakWeek, weeksInDeficit } from '@/lib/dietBreak';
 import { recommendedCreatineDoseG } from '@/lib/creatine';
 import { addDays, daysBetween, dayLabelHr, dayOffsetInWeek, formatDateHr, todayStr } from '@/lib/date';
 import {
@@ -209,7 +209,7 @@ export default function Home() {
         dietBreakWeekStart = '';
       }
 
-      const isDietBreakActive = !!dietBreakWeekStart && dietBreakWeekStart === weekStart;
+      const isDietBreakActive = isDietBreakWeek(dietBreakWeekStart, weekStart);
       setDietBreakActive(isDietBreakActive);
 
       if (isDietBreakActive) {

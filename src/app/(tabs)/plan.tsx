@@ -15,6 +15,8 @@ import { getMealPlan, getProfile, getSetting, saveMealPlan, setSetting } from '@
 import { weekStartStr, formatDateHr, addDays } from '@/lib/date';
 import { generateWeeklyMealPlan, regenerateMeal } from '@/lib/mealPlanAi';
 import { MissingApiKeyError } from '@/lib/ai';
+import { calculateTargets } from '@/lib/calc';
+import { isDietBreakWeek } from '@/lib/dietBreak';
 import {
   DAY_LABEL_HR,
   DEPARTMENT_LABEL,
@@ -36,11 +38,14 @@ export default function Plan() {
   const [loading, setLoading] = useState(false);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [showShoppingList, setShowShoppingList] = useState(false);
+  const [dietBreakActive, setDietBreakActive] = useState(false);
+  const [effectiveCalorieTarget, setEffectiveCalorieTarget] = useState<number | null>(null);
 
   const weekStart = weekStartStr();
 
   const load = useCallback(async () => {
-    setProfile(await getProfile(db));
+    const p = await getProfile(db);
+    setProfile(p);
     setDislikes((await getSetting(db, 'dislikes')) ?? '');
     const savedPrepDays = await getSetting(db, 'prep_days_per_week');
     if (savedPrepDays) setPrepDays(parseInt(savedPrepDays, 10));
@@ -48,6 +53,28 @@ export default function Plan() {
     setKitchenEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     const existing = await getMealPlan(db, weekStart);
     setPlan(existing?.data ?? null);
+
+    const dietBreakWeekStart = await getSetting(db, 'diet_break_week_start');
+    const isActive = isDietBreakWeek(dietBreakWeekStart, weekStart);
+    setDietBreakActive(isActive);
+    if (isActive && p) {
+      const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+      const calc = calculateTargets({
+        age: p.age,
+        height_cm: p.height_cm,
+        weight_kg: p.weight_kg,
+        sex: p.sex,
+        goal: p.goal,
+        days_per_week: p.days_per_week,
+        daily_activity_level: p.daily_activity_level,
+        target_weight_kg: null,
+        target_date: null,
+        metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
+      });
+      setEffectiveCalorieTarget(calc.tdee);
+    } else {
+      setEffectiveCalorieTarget(null);
+    }
   }, [db, weekStart]);
 
   function toggleKitchenEquipment(item: string) {
@@ -69,7 +96,15 @@ export default function Plan() {
 
     setLoading(true);
     try {
-      const data = await generateWeeklyMealPlan(db, profile, dislikes, prepDays, kitchenEquipment);
+      const data = await generateWeeklyMealPlan(
+        db,
+        profile,
+        dislikes,
+        prepDays,
+        kitchenEquipment,
+        effectiveCalorieTarget ?? profile.calorie_target,
+        dietBreakActive
+      );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
     } catch (err) {
@@ -90,7 +125,9 @@ export default function Plan() {
         dislikes,
         mealType,
         'korisnik je zatražio drugu opciju',
-        kitchenEquipment
+        kitchenEquipment,
+        effectiveCalorieTarget ?? profile.calorie_target,
+        dietBreakActive
       );
       const updated: MealPlanData = {
         ...plan,
@@ -117,6 +154,12 @@ export default function Plan() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Tjedni AI plan obroka</Text>
           <Text style={styles.helperText}>Tjedan od {formatDateHr(weekStart)}.</Text>
+          {dietBreakActive && effectiveCalorieTarget !== null && (
+            <Text style={styles.dietBreakNote}>
+              Diet break tjedan — plan cilja {effectiveCalorieTarget} kcal/dan (održavanje) umjesto
+              uobičajenog deficita.
+            </Text>
+          )}
           <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
             Koliko dana ovaj tjedan imaš vremena kuhati: {prepDays}
           </Text>
@@ -243,6 +286,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, gap: 4 },
   cardTitle: { fontSize: 14, fontWeight: '700', color: '#1C2B23', marginBottom: 6 },
   helperText: { color: '#7A8B82', fontSize: 12 },
+  dietBreakNote: { color: '#A15C1E', fontSize: 12, marginTop: 8, lineHeight: 17 },
   fieldLabel: { color: '#4F6A5C', fontSize: 13, fontWeight: '600', marginBottom: 6 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stepperBtn: {

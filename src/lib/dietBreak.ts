@@ -13,3 +13,7 @@ export function weeksInDeficit(deficitStartDate: string | null, today: string): 
   if (!deficitStartDate) return 0;
   return Math.floor(daysBetween(deficitStartDate, today) / 7);
 }
+
+export function isDietBreakWeek(dietBreakWeekStart: string | null, weekStart: string): boolean {
+  return !!dietBreakWeekStart && dietBreakWeekStart === weekStart;
+}
