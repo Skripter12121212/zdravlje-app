@@ -24,8 +24,14 @@ const MUSCLE_GROUPS_BY_TYPE: Record<Exclude<DayType, 'odmor'>, string[]> = {
   cijelo_tijelo: ['Prsa', 'Leđa', 'Noge', 'Ramena', 'Guzica', 'Biceps', 'Triceps', 'Listovi'],
 };
 
-/** Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga (može više odjednom). */
-export const FOCUS_GROUPS = ['Guzica', 'Biceps', 'Triceps', 'Ramena', 'Leđa', 'Noge', 'Prsa', 'Listovi'];
+/**
+ * Mišićne skupine koje korisnik može odabrati kao dodatni fokus treninga (može više odjednom).
+ * "Trbuh" nema svoj dan u MUSCLE_GROUPS_BY_TYPE (standardni trbušni rad ide kroz "Trbušni krug" na
+ * kraju treninga nogu/cijelog tijela — vidi coreCircuit.ts), zato ima posebno rukovanje u
+ * getExercisesForDayType niže: kad je u fokusu, dodaje izravne trbušne vježbe u normalan popis,
+ * NEOVISNO o krugu (krug ostaje isti, ovo je dodatni rad preko njega).
+ */
+export const FOCUS_GROUPS = ['Guzica', 'Biceps', 'Triceps', 'Ramena', 'Leđa', 'Noge', 'Prsa', 'Listovi', 'Trbuh'];
 
 export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Guzica: 'Guzica',
@@ -36,6 +42,7 @@ export const FOCUS_GROUP_LABEL: Record<string, string> = {
   Noge: 'Noge',
   Prsa: 'Prsa',
   Listovi: 'Listovi (potkoljenice)',
+  Trbuh: 'Trbuh (dodatno, uz trbušni krug)',
 };
 
 /**
@@ -194,6 +201,14 @@ export function getExercisesForDayType(
     const limit = options?.focusGroups?.includes(group) ? perGroupLimit + 1 : perGroupLimit;
     result.push(...pickDiverse(matches, limit));
   }
+
+  // Trbuh nema vlastiti dan (standardno ide kroz Trbušni krug), ali ako je izabran kao fokus,
+  // dodaje se 2 izravne trbušne vježbe ovdje — dodatno uz krug, ne umjesto njega.
+  if (options?.focusGroups?.includes('Trbuh')) {
+    const trbuhMatches = available.filter((e) => e.muscle_group === 'Trbuh');
+    result.push(...pickDiverse(trbuhMatches, 2));
+  }
+
   return result;
 }
 
