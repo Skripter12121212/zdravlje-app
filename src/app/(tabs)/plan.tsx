@@ -28,15 +28,19 @@ import { getDayType } from '@/lib/split';
 import {
   DAY_LABEL_HR,
   DEPARTMENT_LABEL,
+  isFreezableDepartment,
   KITCHEN_EQUIPMENT,
   KITCHEN_EQUIPMENT_LABEL,
   MEAL_TYPE_LABEL,
+  scaleQtyToMonthly,
   toWeeklyBudgetEur,
+  WEEKS_PER_MONTH,
   type BudgetPeriod,
   type FoodVolumeLevel,
   type MealPlanData,
   type MealType,
   type Profile,
+  type ShoppingListGroup,
 } from '@/lib/types';
 
 export default function Plan() {
@@ -278,27 +282,61 @@ export default function Plan() {
               </Text>
             </TouchableOpacity>
 
-            {showShoppingList && (
-              <View style={styles.card}>
-                {plan.shopping_list.map((group) => (
-                  <View key={group.department} style={{ marginBottom: 10 }}>
-                    <Text style={styles.departmentTitle}>{DEPARTMENT_LABEL[group.department]}</Text>
-                    {group.items.map((item, i) => {
-                      const name = typeof item === 'string' ? item : item.name;
-                      const qty = typeof item === 'string' ? null : item.qty;
-                      const price = typeof item === 'string' ? null : item.estimated_price_eur;
-                      return (
-                        <Text key={i} style={styles.shoppingItem}>
-                          • {name}
-                          {qty ? ` — ${qty}` : ''}
-                          {price != null ? ` — ~${price.toFixed(2)} €` : ''}
+            {showShoppingList &&
+              (() => {
+                const freezableGroups = plan.shopping_list.filter((g) => isFreezableDepartment(g.department));
+                const perishableGroups = plan.shopping_list.filter((g) => !isFreezableDepartment(g.department));
+                const renderItem = (item: ShoppingListGroup['items'][number], i: number, monthly: boolean) => {
+                  const name = typeof item === 'string' ? item : item.name;
+                  const qtyRaw = typeof item === 'string' ? null : item.qty;
+                  const priceRaw = typeof item === 'string' ? null : item.estimated_price_eur;
+                  const qty = monthly && qtyRaw ? scaleQtyToMonthly(qtyRaw) : qtyRaw;
+                  const price = monthly && priceRaw != null ? priceRaw * WEEKS_PER_MONTH : priceRaw;
+                  return (
+                    <Text key={i} style={styles.shoppingItem}>
+                      • {name}
+                      {qty ? ` — ${qty}` : ''}
+                      {price != null ? ` — ~${price.toFixed(2)} €` : ''}
+                    </Text>
+                  );
+                };
+                return (
+                  <>
+                    {freezableGroups.length > 0 && (
+                      <View style={styles.card}>
+                        <Text style={styles.cardTitle}>🧊 Kupi odjednom za mjesec dana</Text>
+                        <Text style={styles.helperText}>
+                          Meso/riba, smrznuto i suha roba/konzerve dugo traju ili se dobro zamrzavaju —
+                          jeftinije je kupiti veću zalihu odjednom (npr. meso zamrznuti) nego svaki
+                          tjedan po malo. Količine/cijene ispod su okvirna mjesečna zaliha (tjedna ×
+                          ~{WEEKS_PER_MONTH.toFixed(1)}), ne stvarni račun.
                         </Text>
-                      );
-                    })}
-                  </View>
-                ))}
-              </View>
-            )}
+                        {freezableGroups.map((group) => (
+                          <View key={group.department} style={{ marginTop: 10 }}>
+                            <Text style={styles.departmentTitle}>{DEPARTMENT_LABEL[group.department]}</Text>
+                            {group.items.map((item, i) => renderItem(item, i, true))}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                    {perishableGroups.length > 0 && (
+                      <View style={styles.card}>
+                        <Text style={styles.cardTitle}>🥦 Kupuj tjedno</Text>
+                        <Text style={styles.helperText}>
+                          Voće/povrće, mliječno/jaja i pekara su kvarljivi — kupuj ih svaki tjedan po
+                          tekućem planu, ne unaprijed za mjesec.
+                        </Text>
+                        {perishableGroups.map((group) => (
+                          <View key={group.department} style={{ marginTop: 10 }}>
+                            <Text style={styles.departmentTitle}>{DEPARTMENT_LABEL[group.department]}</Text>
+                            {group.items.map((item, i) => renderItem(item, i, false))}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </>
+                );
+              })()}
 
             {plan.days.map((day) => (
               <View key={day.day_offset} style={styles.card}>

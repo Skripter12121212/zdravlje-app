@@ -320,6 +320,33 @@ export function toWeeklyBudgetEur(period: BudgetPeriod, amount: number): number 
   return period === 'mjesecno' ? amount / WEEKS_PER_MONTH : amount;
 }
 
+/**
+ * Odjeli čije namirnice uglavnom imaju dug rok trajanja ili se dobro zamrzavaju (meso/riba,
+ * smrznuto, suha roba/konzerve) — za te odjele ima smisla kupiti odjednom zalihu za cijeli
+ * mjesec (jeftinije na veliko) umjesto svaki tjedan. Ostali odjeli (voće/povrće, mliječno/jaja,
+ * pekara) su kvarljivi i kupuju se tjedno po tekućem planu.
+ */
+export const FREEZABLE_DEPARTMENTS: StoreDepartment[] = ['mesnica_riba', 'smrznuto', 'suha_roba'];
+
+export function isFreezableDepartment(department: StoreDepartment): boolean {
+  return FREEZABLE_DEPARTMENTS.includes(department);
+}
+
+/**
+ * Pokuša iz tjedne količine (npr. "1.5 kg", "6 kom") izvesti okvirnu mjesečnu količinu
+ * (pomnoženu s WEEKS_PER_MONTH), zadržavajući jedinicu. Ako format nije prepoznat (nema brojke
+ * na početku), vraća izvornu količinu s napomenom o množitelju — ne izmišlja broj.
+ */
+export function scaleQtyToMonthly(weeklyQty: string): string {
+  const match = weeklyQty.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  if (!match) return `${weeklyQty} (× ~${WEEKS_PER_MONTH.toFixed(1)} za mjesec)`;
+  const amount = parseFloat(match[1].replace(',', '.'));
+  const unit = match[2];
+  const monthly = amount * WEEKS_PER_MONTH;
+  const formatted = monthly >= 10 ? monthly.toFixed(0) : monthly.toFixed(1);
+  return `${formatted}${unit ? ` ${unit}` : ''}`;
+}
+
 export type MealType = 'dorucak' | 'rucak' | 'vecera' | 'uzina';
 export type StoreDepartment =
   | 'voce_povrce'
