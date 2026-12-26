@@ -119,6 +119,7 @@ export default function CiljeviScreen() {
       if_then_plan: ifThenPlan.trim() === '' ? null : ifThenPlan.trim(),
       calorie_target: calc.calorie_target,
       protein_target_g: calc.protein_target_g,
+      fat_target_g: calc.fat_target_g,
     };
     await saveProfile(db, updated);
     setProfile(updated);
@@ -218,6 +219,7 @@ export default function CiljeviScreen() {
           <CardHeader icon="restaurant-outline" title="Dnevni ciljevi (izračunato)" />
           <Row label="Kalorije" value={`${(preview ?? profile).calorie_target} kcal`} />
           <Row label="Proteini" value={`${(preview ?? profile).protein_target_g} g`} />
+          <Row label="Masti (minimum)" value={`${(preview ?? profile).fat_target_g} g`} />
           {preview && preview.weekly_rate_kg !== null && preview.weekly_rate_kg !== 0 && (
             <Row label="Tempo" value={`${preview.weekly_rate_kg > 0 ? '+' : ''}${preview.weekly_rate_kg} kg/tjedno`} />
           )}

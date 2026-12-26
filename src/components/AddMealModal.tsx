@@ -47,6 +47,7 @@ export function AddMealModal({
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
+  const [fat, setFat] = useState('');
   const [estimating, setEstimating] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -68,7 +69,8 @@ export function AddMealModal({
   async function handleSave() {
     const cal = parseInt(calories, 10);
     const prot = parseFloat(protein);
-    if (!name.trim() || !Number.isFinite(cal) || !Number.isFinite(prot)) {
+    const fatVal = fat.trim() === '' ? null : parseFloat(fat);
+    if (!name.trim() || !Number.isFinite(cal) || !Number.isFinite(prot) || (fatVal !== null && !Number.isFinite(fatVal))) {
       Alert.alert('Nedostaju podaci', 'Upiši naziv, kalorije i proteine prije spremanja.');
       return;
     }
@@ -77,7 +79,7 @@ export function AddMealModal({
     try {
       const now = new Date();
       const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      await addMeal(db, { date, time, name: name.trim(), calories: cal, protein_g: prot, type: mealType });
+      await addMeal(db, { date, time, name: name.trim(), calories: cal, protein_g: prot, fat_g: fatVal, type: mealType });
       onSaved();
       onClose();
     } finally {
@@ -89,6 +91,7 @@ export function AddMealModal({
     setName(meal.name);
     setCalories(String(meal.calories));
     setProtein(String(meal.protein_g));
+    setFat(String(meal.fat_g));
     setPlanModalOpen(false);
   }
 
@@ -109,6 +112,7 @@ export function AddMealModal({
       setName(estimate.name);
       setCalories(String(estimate.calories));
       setProtein(String(estimate.protein_g));
+      setFat(String(estimate.fat_g));
       setIngredientsModalOpen(false);
     } catch (err) {
       Alert.alert('Greška', errorMessage(err));
@@ -137,6 +141,7 @@ export function AddMealModal({
       setName(estimate.name);
       setCalories(String(estimate.calories));
       setProtein(String(estimate.protein_g));
+      setFat(String(estimate.fat_g));
     } catch (err) {
       Alert.alert('Greška', errorMessage(err));
     } finally {
@@ -197,6 +202,14 @@ export function AddMealModal({
               onChangeText={setProtein}
             />
           </View>
+          <TextInput
+            importantForAutofill="no"
+            style={styles.input}
+            placeholder="Masti (g) — opcionalno"
+            keyboardType="decimal-pad"
+            value={fat}
+            onChangeText={setFat}
+          />
 
           <TouchableOpacity style={styles.addBtn} onPress={handleSave} disabled={saving}>
             {saving ? (
@@ -223,7 +236,7 @@ export function AddMealModal({
                 <TouchableOpacity style={styles.planRow} onPress={() => handlePickFromPlan(item)}>
                   <Text style={styles.mealName}>{item.name}</Text>
                   <Text style={styles.mealMeta}>
-                    {item.calories} kcal · {item.protein_g} g proteina
+                    {item.calories} kcal · {item.protein_g} g proteina · {item.fat_g} g masti
                   </Text>
                 </TouchableOpacity>
               )}

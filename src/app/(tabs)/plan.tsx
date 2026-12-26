@@ -17,6 +17,7 @@ import { generateWeeklyMealPlan, regenerateMeal } from '@/lib/mealPlanAi';
 import { MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets } from '@/lib/calc';
 import { isDietBreakWeek } from '@/lib/dietBreak';
+import { getDayType } from '@/lib/split';
 import {
   DAY_LABEL_HR,
   DEPARTMENT_LABEL,
@@ -40,6 +41,7 @@ export default function Plan() {
   const [showShoppingList, setShowShoppingList] = useState(false);
   const [dietBreakActive, setDietBreakActive] = useState(false);
   const [effectiveCalorieTarget, setEffectiveCalorieTarget] = useState<number | null>(null);
+  const [trainingDayOffsets, setTrainingDayOffsets] = useState<number[]>([]);
 
   const weekStart = weekStartStr();
 
@@ -53,6 +55,18 @@ export default function Plan() {
     setKitchenEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     const existing = await getMealPlan(db, weekStart);
     setPlan(existing?.data ?? null);
+
+    if (p) {
+      const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
+      const minutes: number[] = minutesRaw ? JSON.parse(minutesRaw) : [45, 45, 45, 45, 45, 45, 45];
+      const offsets: number[] = [];
+      for (let offset = 0; offset < 7; offset++) {
+        const dateStr = addDays(weekStart, offset);
+        const dayType = getDayType(p.days_per_week, dateStr);
+        if (dayType !== 'odmor' && (minutes[offset] ?? 45) > 0) offsets.push(offset);
+      }
+      setTrainingDayOffsets(offsets);
+    }
 
     const dietBreakWeekStart = await getSetting(db, 'diet_break_week_start');
     const isActive = isDietBreakWeek(dietBreakWeekStart, weekStart);
@@ -103,7 +117,8 @@ export default function Plan() {
         prepDays,
         kitchenEquipment,
         effectiveCalorieTarget ?? profile.calorie_target,
-        dietBreakActive
+        dietBreakActive,
+        trainingDayOffsets
       );
       await saveMealPlan(db, weekStart, data);
       setPlan(data);
@@ -127,7 +142,8 @@ export default function Plan() {
         'korisnik je zatražio drugu opciju',
         kitchenEquipment,
         effectiveCalorieTarget ?? profile.calorie_target,
-        dietBreakActive
+        dietBreakActive,
+        trainingDayOffsets.includes(dayOffset)
       );
       const updated: MealPlanData = {
         ...plan,
@@ -238,6 +254,7 @@ export default function Plan() {
               <View key={day.day_offset} style={styles.card}>
                 <Text style={styles.cardTitle}>
                   {DAY_LABEL_HR[day.day_offset]} · {formatDateHr(addDays(weekStart, day.day_offset))}
+                  {trainingDayOffsets.includes(day.day_offset) ? ' 🏋️' : ''}
                 </Text>
                 {day.meals.map((meal, i) => {
                   const key = `${day.day_offset}-${i}`;
@@ -258,7 +275,7 @@ export default function Plan() {
                       </View>
                       <Text style={styles.mealName}>{meal.name}</Text>
                       <Text style={styles.mealMeta}>
-                        {meal.calories} kcal · {meal.protein_g} g proteina
+                        {meal.calories} kcal · {meal.protein_g} g proteina · {meal.fat_g} g masti
                       </Text>
                       <Text style={styles.ingredients}>
                         {meal.ingredients.map((ing) => `${ing.name} (${ing.qty})`).join(', ')}

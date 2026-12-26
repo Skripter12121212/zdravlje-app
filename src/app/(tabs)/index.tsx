@@ -93,7 +93,7 @@ export default function Home() {
   const [date, setDate] = useState(todayStr());
   const [profile, setProfile] = useState<Profile | null>(null);
   const [water, setWater] = useState(0);
-  const [totals, setTotals] = useState({ calories: 0, protein_g: 0 });
+  const [totals, setTotals] = useState({ calories: 0, protein_g: 0, fat_g: 0 });
   const [meals, setMeals] = useState<Meal[]>([]);
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -486,6 +486,15 @@ export default function Home() {
             {Math.round(totals.protein_g)} / {profile.protein_target_g} g
           </Text>
           <ProgressBar progress={totals.protein_g / profile.protein_target_g} color={colors.primary} />
+        </Card>
+
+        <Card>
+          <CardHeader icon="water-outline" title="Masti (minimum)" />
+          <Text style={styles.cardValue}>
+            {Math.round(totals.fat_g)} / {profile.fat_target_g} g
+          </Text>
+          <ProgressBar progress={totals.fat_g / profile.fat_target_g} color={colors.primary} />
+          <Text style={styles.emptyText}>Ovo je minimum, ne strop — manje je rizik, više je u redu.</Text>
         </Card>
 
         <Card>

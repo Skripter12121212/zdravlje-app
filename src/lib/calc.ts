@@ -32,6 +32,8 @@ export interface CalorieResult {
   tdee: number;
   calorie_target: number;
   protein_target_g: number;
+  /** Minimalni dnevni cilj masti (g) — pod, ne strop (vidi FAT_TARGET_PER_KG). */
+  fat_target_g: number;
   /** Tjedna stopa promjene kilaže potrebna za zadani rok (kg/tjedan), ako je rok zadan. */
   weekly_rate_kg: number | null;
   /** Je li traženi rok prebrz/nerealan prema sigurnosnim granicama. */
@@ -138,6 +140,14 @@ function proteinPerKgLeanMass(goal: Goal): number {
 }
 
 /**
+ * Minimalni dnevni unos masti (g/kg tjelesne mase) — donja granica iz ISSN/kliničkih smjernica
+ * (~0.5-1 g/kg, ovdje sredina raspona) radi hormonalnog zdravlja (testosteron, estrogen) i
+ * apsorpcije vitamina topivih u mastima. Ovo je POD, ne cilj koji se strogo prati — ostatak
+ * kalorija nakon proteina i ove minimalne masti ide slobodno u ugljikohidrate.
+ */
+const FAT_TARGET_PER_KG = 0.8;
+
+/**
  * Procjena % tjelesne masti bez skupe opreme — US Navy metoda (Hodgdon & Beckett 1984), validirana
  * i u kliničkoj upotrebi. Muškarci: vrat + struk + visina. Žene trebaju i kukove. Mjere u cm.
  * Vraća null ako nedostaju potrebne mjere ili su fizički nemoguće (npr. struk <= vrat).
@@ -189,6 +199,7 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
       ? input.weight_kg * (1 - input.body_fat_percent / 100) * proteinPerKgLeanMass(input.goal)
       : input.weight_kg * proteinPerKg(input.goal);
   const minCalories = bmr * MIN_CALORIE_MULTIPLIER_OF_BMR;
+  const fat_target_g = input.weight_kg * FAT_TARGET_PER_KG;
 
   if (input.target_weight_kg && input.target_date) {
     const deadline = calculateDeadlineCalories(input, tdee, minCalories);
@@ -197,6 +208,7 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
       tdee: Math.round(tdee),
       calorie_target: Math.round(deadline.calorie_target),
       protein_target_g: Math.round(protein_target_g),
+      fat_target_g: Math.round(fat_target_g),
       weekly_rate_kg: deadline.weekly_rate_kg,
       unsafe_deadline: deadline.unsafe_deadline,
       realistic_date: deadline.realistic_date,
@@ -223,6 +235,7 @@ export function calculateTargets(input: CalorieInput): CalorieResult {
     tdee: Math.round(tdee),
     calorie_target: Math.round(calorie_target),
     protein_target_g: Math.round(protein_target_g),
+    fat_target_g: Math.round(fat_target_g),
     weekly_rate_kg: Math.round(weeklyRateKg * 100) / 100,
     unsafe_deadline: false,
     realistic_date: null,

@@ -290,6 +290,9 @@ async function migrateProfileTable(db: SQLiteDatabase): Promise<void> {
   if (!names.has('if_then_plan')) {
     await db.execAsync('ALTER TABLE profile ADD COLUMN if_then_plan TEXT');
   }
+  if (!names.has('fat_target_g')) {
+    await db.execAsync('ALTER TABLE profile ADD COLUMN fat_target_g INTEGER');
+  }
 }
 
 /** Dodaje stupce koji ne postoje u starijim instalacijama (sigurno ponovno pokretanje). */
@@ -299,6 +302,9 @@ async function migrateMealsTable(db: SQLiteDatabase): Promise<void> {
 
   if (!names.has('type')) {
     await db.execAsync("ALTER TABLE meals ADD COLUMN type TEXT NOT NULL DEFAULT 'uzina'");
+  }
+  if (!names.has('fat_g')) {
+    await db.execAsync('ALTER TABLE meals ADD COLUMN fat_g REAL');
   }
 }
 

@@ -36,6 +36,12 @@ export interface Profile {
   if_then_plan: string | null;
   calorie_target: number;
   protein_target_g: number;
+  /**
+   * Minimalni dnevni cilj masti (g) — ISSN/hormonski minimum (~0.8 g/kg), ne strop. Ostatak
+   * kalorija nakon proteina i masti ide u ugljikohidrate, bez zasebnog cilja (nema dobre
+   * evidencije da je bitan konkretan omjer uz zadovoljen protein i masni minimum).
+   */
+  fat_target_g: number;
   created_at: string;
   updated_at: string;
 }
@@ -54,6 +60,7 @@ export interface Meal {
   name: string;
   calories: number;
   protein_g: number;
+  fat_g: number | null;
   type: MealType;
   created_at: string;
 }
@@ -200,6 +207,7 @@ export interface PlannedMeal {
   name: string;
   calories: number;
   protein_g: number;
+  fat_g: number;
   ingredients: PlannedIngredient[];
 }
 

@@ -101,6 +101,7 @@ export default function TreningPostavkeScreen() {
         days_per_week: daysPerWeek,
         calorie_target: calc.calorie_target,
         protein_target_g: calc.protein_target_g,
+        fat_target_g: calc.fat_target_g,
       };
       await saveProfile(db, updated);
       setProfile(updated);

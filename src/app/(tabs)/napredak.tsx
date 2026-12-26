@@ -207,6 +207,7 @@ export default function Napredak() {
         weight_kg: weightNum,
         calorie_target: calc.calorie_target,
         protein_target_g: calc.protein_target_g,
+        fat_target_g: calc.fat_target_g,
       });
     }
 

@@ -94,6 +94,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
       if_then_plan: ifThenPlan.trim() === '' ? null : ifThenPlan.trim(),
       calorie_target: preview.calorie_target,
       protein_target_g: preview.protein_target_g,
+      fat_target_g: preview.fat_target_g,
     });
   }
 
@@ -219,6 +220,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
           <Text style={styles.previewTitle}>Izračunati dnevni ciljevi</Text>
           <Text style={styles.previewLine}>Kalorije: {preview.calorie_target} kcal</Text>
           <Text style={styles.previewLine}>Proteini: {preview.protein_target_g} g</Text>
+          <Text style={styles.previewLine}>Masti (minimum): {preview.fat_target_g} g</Text>
           <Text style={styles.previewHint}>
             BMR {preview.bmr} kcal · TDEE {preview.tdee} kcal
           </Text>

@@ -31,6 +31,7 @@ const dayPlanSchema = {
           name: { type: 'STRING' },
           calories: { type: 'INTEGER' },
           protein_g: { type: 'NUMBER' },
+          fat_g: { type: 'NUMBER' },
           ingredients: {
             type: 'ARRAY',
             items: {
@@ -44,7 +45,7 @@ const dayPlanSchema = {
             },
           },
         },
-        required: ['type', 'name', 'calories', 'protein_g', 'ingredients'],
+        required: ['type', 'name', 'calories', 'protein_g', 'fat_g', 'ingredients'],
       },
     },
   },
@@ -91,13 +92,28 @@ async function callGemini(apiKey: string, prompt: string, schema: object): Promi
   return JSON.parse(text);
 }
 
+/**
+ * Ukus/raznolikost NIJE kozmetika — korisnik je eksplicitno rekao da ne želi "fitness hranu"
+ * (bezukusna piletina s rižom) nego jela u kojima stvarno uživa, inače dugoročna pridržavanja
+ * (adherence) nema, bez obzira koliko su brojke na papiru savršene. Zato je dio svakog prompta.
+ */
+const TASTE_INSTRUCTION =
+  'VRLO VAŽNO — ukus i raznolikost nisu manje bitni od brojki: korisnik želi jela u kojima ' +
+  'stvarno uživa dok je na dijeti, ne bezukusnu "fitness hranu" (npr. gola piletina s rižom). ' +
+  'Koristi začine, umake, marinade i raznovrsne hrvatske/mediteranske/internacionalne recepte ' +
+  '— isti ukupni kalorijski/proteinski cilj se može postići s puno više okusa (npr. piletina ' +
+  'marinirana u limunu/češnjaku/papriki, tjestenina s bogatim umakom od manje masnih sastojaka, ' +
+  'curry, wok, tacos s posnijim nadjevom...). Izbjegavaj repetitivne "dijetne" obroke iz tjedna ' +
+  'u tjedan.';
+
 function buildProfileContext(
   profile: Profile,
   dislikes: string,
   prepDaysPerWeek: number,
   kitchenEquipment: string[],
   effectiveCalorieTarget: number,
-  isDietBreakWeek: boolean
+  isDietBreakWeek: boolean,
+  trainingContextLine: string
 ): string {
   const equipmentLine =
     kitchenEquipment.length > 0
@@ -111,10 +127,13 @@ Profil korisnika:
 - cilj: ${profile.goal === 'mrsavljenje' ? 'mršavljenje' : profile.goal === 'misicna_masa' ? 'rast mišićne mase' : 'rekompozicija (mršavljenje + mišići)'}
 - dnevni cilj kalorija: ${effectiveCalorieTarget} kcal${dietBreakLine}
 - dnevni cilj proteina: ${profile.protein_target_g} g
+- minimalni dnevni cilj masti: ${profile.fat_target_g} g (POD, ne strop — nikad ne idi ispod toga radi hormonalnog zdravlja; ostatak kalorija nakon proteina i ove masti idu u ugljikohidrate)
 - alergije/namirnice koje ne jede: ${dislikes || 'nema navedenih'}
 - koliko dana tjedno ima vremena za kuhanje/pripremu hrane: ${prepDaysPerWeek} od 7 (ostale dane će jesti pripremljene obroke iz meal-prepa ili vrlo brze obroke)
 - oprema za kuhanje koju ima kod kuće: ${equipmentLine} — koristi ISKLJUČIVO recepte izvedive s tom opremom (npr. ako nema pećnicu, ne predlaži pečenje u pećnici; ako nema air fryer, ne predlaži air fryer recepte)
 - mjerne jedinice: metrički sustav (g, ml, kom), dućani su hrvatski (Konzum, Lidl, Kaufland, Spar)
+${trainingContextLine}
+${TASTE_INSTRUCTION}
 `;
 }
 
@@ -125,13 +144,19 @@ export async function generateWeeklyMealPlan(
   prepDaysPerWeek: number,
   kitchenEquipment: string[],
   effectiveCalorieTarget: number = profile.calorie_target,
-  isDietBreakWeek = false
+  isDietBreakWeek = false,
+  trainingDayOffsets: number[] = []
 ): Promise<MealPlanData> {
   const apiKey = await getSetting(db, 'gemini_api_key');
   if (!apiKey) throw new MissingApiKeyError();
 
-  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%). Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
-${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek)}
+  const trainingContextLine =
+    trainingDayOffsets.length > 0
+      ? `- dani treninga ovaj tjedan (day_offset, 0=ponedjeljak..6=nedjelja): ${trainingDayOffsets.join(', ')} — na te dane rasporedi nešto veći udio ugljikohidrata (posebno u obroku prije/nakon treninga) radi energije i oporavka mišića; na dane odmora malo manje ugljikohidrata uz isti ukupni kalorijski cilj (isti princip kao kod "carb cycling")`
+      : '- korisnik trenutno ne trenira / nema definiran raspored treninga ovaj tjedan';
+
+  const prompt = `Ti si osobni nutricionist. Napravi tjedni plan obroka (7 dana, day_offset 0=ponedjeljak do 6=nedjelja) za korisnika u nastavku. Svaki dan treba doručak, ručak, večeru i po želji jednu užinu, tako da dnevni zbroj kalorija i proteina bude blizu cilja (±5%), a masti barem na minimumu navedenom ispod. Dane kada korisnik nema vremena za kuhanje planiraj s jednostavnim/brzim obrocima ili ostacima od dana kad je kuhao (meal-prep). Za svaki sastojak navedi količinu i odjel dućana (voce_povrce, mesnica_riba, mljecni_jaja, pekara, suha_roba, smrznuto, ostalo). Na kraju napravi zbirnu listu za kupovinu (shopping_list) grupiranu po odjelu, sa spojenim količinama istih sastojaka kroz cijeli tjedan. Sve nazive obroka i sastojaka piši na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
+${buildProfileContext(profile, dislikes, prepDaysPerWeek, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   return (await callGemini(apiKey, prompt, planSchema)) as MealPlanData;
@@ -145,13 +170,18 @@ export async function regenerateMeal(
   reason: string,
   kitchenEquipment: string[],
   effectiveCalorieTarget: number = profile.calorie_target,
-  isDietBreakWeek = false
+  isDietBreakWeek = false,
+  isTrainingDay = false
 ): Promise<PlannedMeal> {
   const apiKey = await getSetting(db, 'gemini_api_key');
   if (!apiKey) throw new MissingApiKeyError();
 
+  const trainingContextLine = isTrainingDay
+    ? '- ovo je dan treninga — slobodno stavi nešto veći udio ugljikohidrata u ovaj obrok radi energije/oporavka'
+    : '- ovo je dan odmora bez treninga';
+
   const prompt = `Ti si osobni nutricionist. Predloži JEDAN zamjenski obrok tipa "${mealType}" za korisnika u nastavku. Razlog zamjene: ${reason || 'korisnik želi drugu opciju'}. Obrok treba imati otprilike ${Math.round(effectiveCalorieTarget / 4)} kcal i ${Math.round(profile.protein_target_g / 4)} g proteina (po jednom obroku, podnošljivo odstupanje ±20%). Navedi sastojke s količinama i odjelom dućana. Naziv i sastojci na hrvatskom. Nikad ne koristi namirnice iz popisa alergija/nesviđanja.
-${buildProfileContext(profile, dislikes, 7, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek)}
+${buildProfileContext(profile, dislikes, 7, kitchenEquipment, effectiveCalorieTarget, isDietBreakWeek, trainingContextLine)}
 Odgovori isključivo JSON objektom prema shemi.`;
 
   const mealSchema = dayPlanSchema.properties.meals.items;

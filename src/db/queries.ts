@@ -27,7 +27,7 @@ export async function saveProfile(
   const existing = await getProfile(db);
   if (existing) {
     await db.runAsync(
-      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, daily_activity_level=?, target_weight_kg=?, target_date=?, if_then_plan=?, calorie_target=?, protein_target_g=?, updated_at=? WHERE id=1`,
+      `UPDATE profile SET age=?, height_cm=?, weight_kg=?, sex=?, goal=?, location=?, days_per_week=?, daily_activity_level=?, target_weight_kg=?, target_date=?, if_then_plan=?, calorie_target=?, protein_target_g=?, fat_target_g=?, updated_at=? WHERE id=1`,
       [
         data.age,
         data.height_cm,
@@ -42,13 +42,14 @@ export async function saveProfile(
         data.if_then_plan,
         data.calorie_target,
         data.protein_target_g,
+        data.fat_target_g,
         now,
       ]
     );
   } else {
     await db.runAsync(
-      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, daily_activity_level, target_weight_kg, target_date, if_then_plan, calorie_target, protein_target_g, created_at, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO profile (id, age, height_cm, weight_kg, sex, goal, location, days_per_week, daily_activity_level, target_weight_kg, target_date, if_then_plan, calorie_target, protein_target_g, fat_target_g, created_at, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.age,
         data.height_cm,
@@ -63,6 +64,7 @@ export async function saveProfile(
         data.if_then_plan,
         data.calorie_target,
         data.protein_target_g,
+        data.fat_target_g,
         now,
         now,
       ]
@@ -102,12 +104,13 @@ export async function addMeal(
     name: string;
     calories: number;
     protein_g: number;
+    fat_g: number | null;
     type: MealType;
   }
 ): Promise<void> {
   await db.runAsync(
-    'INSERT INTO meals (date, time, name, calories, protein_g, type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [meal.date, meal.time, meal.name, meal.calories, meal.protein_g, meal.type, nowIso()]
+    'INSERT INTO meals (date, time, name, calories, protein_g, fat_g, type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [meal.date, meal.time, meal.name, meal.calories, meal.protein_g, meal.fat_g, meal.type, nowIso()]
   );
 }
 
@@ -118,12 +121,12 @@ export async function deleteMeal(db: SQLiteDatabase, id: number): Promise<void> 
 export async function getDailyTotals(
   db: SQLiteDatabase,
   date: string
-): Promise<{ calories: number; protein_g: number }> {
-  const row = await db.getFirstAsync<{ calories: number | null; protein_g: number | null }>(
-    'SELECT SUM(calories) as calories, SUM(protein_g) as protein_g FROM meals WHERE date = ?',
+): Promise<{ calories: number; protein_g: number; fat_g: number }> {
+  const row = await db.getFirstAsync<{ calories: number | null; protein_g: number | null; fat_g: number | null }>(
+    'SELECT SUM(calories) as calories, SUM(protein_g) as protein_g, SUM(fat_g) as fat_g FROM meals WHERE date = ?',
     [date]
   );
-  return { calories: row?.calories ?? 0, protein_g: row?.protein_g ?? 0 };
+  return { calories: row?.calories ?? 0, protein_g: row?.protein_g ?? 0, fat_g: row?.fat_g ?? 0 };
 }
 
 /**
