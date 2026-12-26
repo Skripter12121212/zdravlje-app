@@ -43,6 +43,7 @@ export default function TabsLayout() {
         name="profil"
         options={{
           title: 'Profil',
+          headerShown: false,
           tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color as string} />,
         }}
       />

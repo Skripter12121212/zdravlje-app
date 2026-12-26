@@ -1,0 +1,315 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  getCardioLogsForRange,
+  getLatestCheckIn,
+  getProfile,
+  getSetting,
+  saveProfile,
+  setSetting,
+} from '@/db/queries';
+import { calculateBodyFatPercent, calculateTargets } from '@/lib/calc';
+import { addDays, todayStr } from '@/lib/date';
+import { recognizeHomeEquipment } from '@/lib/ai';
+import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
+import { Card } from '@/components/ui/Card';
+import { CardHeader } from '@/components/ui/CardHeader';
+import { colors } from '@/lib/theme';
+import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type CheckIn, type Profile } from '@/lib/types';
+
+const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
+const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
+
+function latestBodyFatPercent(profile: Profile, latestCheckIn: CheckIn | null): number | null {
+  if (!latestCheckIn) return null;
+  return calculateBodyFatPercent({
+    sex: profile.sex,
+    height_cm: profile.height_cm,
+    neck_cm: latestCheckIn.neck_cm,
+    waist_cm: latestCheckIn.waist_cm,
+    hips_cm: latestCheckIn.hips_cm,
+  });
+}
+
+export default function TreningPostavkeScreen() {
+  const db = useSQLiteContext();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [latestCheckIn, setLatestCheckIn] = useState<CheckIn | null>(null);
+  const [focusGroups, setFocusGroups] = useState<string[]>([]);
+  const [trainingMinutes, setTrainingMinutes] = useState<number[]>(DEFAULT_TRAINING_MINUTES);
+  const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
+  const [equipmentDescription, setEquipmentDescription] = useState('');
+  const [recognizingEquipment, setRecognizingEquipment] = useState(false);
+  const [equipmentError, setEquipmentError] = useState('');
+  const [trainingSaved, setTrainingSaved] = useState(false);
+
+  const load = useCallback(async () => {
+    setProfile(await getProfile(db));
+    setLatestCheckIn(await getLatestCheckIn(db));
+    const focusRaw = await getSetting(db, 'focus_muscle_groups');
+    setFocusGroups(focusRaw ? JSON.parse(focusRaw) : []);
+    const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
+    setTrainingMinutes(minutesRaw ? JSON.parse(minutesRaw) : DEFAULT_TRAINING_MINUTES);
+    const equipmentRaw = await getSetting(db, 'home_equipment');
+    setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
+  }, [db]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  const saveTrainingSettings = async () => {
+    await setSetting(db, 'focus_muscle_groups', JSON.stringify(focusGroups));
+    await setSetting(db, 'training_minutes_per_weekday', JSON.stringify(trainingMinutes));
+    await setSetting(db, 'home_equipment', JSON.stringify(homeEquipment));
+
+    if (profile) {
+      const strengthMinutes = trainingMinutes.reduce((sum, m) => sum + m, 0);
+      const cardioLogs = await getCardioLogsForRange(db, addDays(todayStr(), -6), todayStr());
+      const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+      const calc = calculateTargets({
+        age: profile.age,
+        height_cm: profile.height_cm,
+        weight_kg: profile.weight_kg,
+        sex: profile.sex,
+        goal: profile.goal,
+        days_per_week: profile.days_per_week,
+        daily_activity_level: profile.daily_activity_level,
+        target_weight_kg: profile.target_weight_kg,
+        target_date: profile.target_date,
+        weekly_strength_minutes: strengthMinutes,
+        weekly_cardio_sessions: cardioLogs.map((c) => ({ type: c.type, duration_minutes: c.duration_minutes })),
+        metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
+        body_fat_percent: latestBodyFatPercent(profile, latestCheckIn),
+      });
+      const updated = { ...profile, calorie_target: calc.calorie_target, protein_target_g: calc.protein_target_g };
+      await saveProfile(db, updated);
+      setProfile(updated);
+    }
+
+    setTrainingSaved(true);
+    setTimeout(() => setTrainingSaved(false), 2000);
+  };
+
+  function toggleFocusGroup(group: string) {
+    setFocusGroups((groups) => {
+      const next = groups.includes(group) ? groups.filter((g) => g !== group) : [...groups, group];
+      setSetting(db, 'focus_muscle_groups', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function toggleHomeEquipment(item: string) {
+    setHomeEquipment((items) => {
+      const next = items.includes(item) ? items.filter((i) => i !== item) : [...items, item];
+      setSetting(db, 'home_equipment', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  const handleRecognizeEquipment = async () => {
+    if (!equipmentDescription.trim()) return;
+    setRecognizingEquipment(true);
+    setEquipmentError('');
+    try {
+      const recognized = await recognizeHomeEquipment(db, equipmentDescription.trim());
+      setHomeEquipment((items) => {
+        const next = Array.from(new Set([...items, ...recognized]));
+        setSetting(db, 'home_equipment', JSON.stringify(next));
+        return next;
+      });
+      if (recognized.length === 0) {
+        setEquipmentError('AI nije prepoznao nijednu opremu s popisa u tom opisu.');
+      }
+    } catch (e) {
+      setEquipmentError(e instanceof Error ? e.message : 'Prepoznavanje opreme nije uspjelo.');
+    } finally {
+      setRecognizingEquipment(false);
+    }
+  };
+
+  function updateMinutesForDay(index: number, delta: number) {
+    setTrainingMinutes((mins) => {
+      const next = mins.map((m, i) => (i === index ? Math.max(0, Math.min(150, m + delta)) : m));
+      setSetting(db, 'training_minutes_per_weekday', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  if (!profile) return null;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Card>
+          <CardHeader icon="barbell-outline" title="Postavke treninga" />
+          <Text style={styles.helperText}>
+            Koliko vremena odvojiš za trening tjedno utječe i na dnevni cilj kalorija ispod - što
+            više i duže treniraš, to se cilj automatski malo povećava kad spremiš promjene.
+          </Text>
+          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
+            Dodatni fokus (dijelovi tijela koje želiš najviše naglasiti — možeš odabrati više)
+          </Text>
+          <View style={styles.chipRow}>
+            {FOCUS_GROUPS.map((g) => {
+              const active = focusGroups.includes(g);
+              return (
+                <TouchableOpacity
+                  key={g}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => toggleFocusGroup(g)}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {FOCUS_GROUP_LABEL[g]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.helperText}>
+            Napomena: ciljani gubitak masnoće na jednom dijelu tijela (&bdquo;spot reduction&ldquo;) ne postoji —
+            mršavljenje dolazi od ukupnog kalorijskog deficita. Odabrani fokus znači da ti trening
+            daje dodatnu vježbu za taj dio tijela (jača i oblikuje mišić ispod), dok kalorijski cilj
+            u profilu i dalje vodi gubitak masnoće općenito.
+          </Text>
+
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+            Koliko dugo možeš vježbati pojedini dan (minute)
+          </Text>
+          {WEEKDAY_LABELS.map((label, i) => (
+            <View key={label} style={styles.dayMinutesRow}>
+              <Text style={styles.dayMinutesLabel}>{label}</Text>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity style={styles.stepperBtnSmall} onPress={() => updateMinutesForDay(i, -15)}>
+                  <Text style={styles.stepperBtnText}>−</Text>
+                </TouchableOpacity>
+                <Text style={styles.stepperValueSmall}>{trainingMinutes[i]}</Text>
+                <TouchableOpacity style={styles.stepperBtnSmall} onPress={() => updateMinutesForDay(i, 15)}>
+                  <Text style={styles.stepperBtnText}>+</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+          <Text style={styles.helperText}>0 minuta znači da taj dan preskačeš trening bez obzira na raspored.</Text>
+
+          {profile.location === 'kuca' && (
+            <>
+              <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+                Oprema koju imaš kod kuće (tjelesna težina je uvijek dostupna)
+              </Text>
+              <Text style={styles.helperText}>
+                Umjesto da klikaš ispod, možeš jednostavno opisati svojim riječima što imaš, pa neka
+                AI prepozna i označi odgovarajuće kategorije (i dalje možeš ručno ispraviti).
+              </Text>
+              <TextInput
+                style={[styles.input, styles.multiline]}
+                value={equipmentDescription}
+                onChangeText={setEquipmentDescription}
+                placeholder='npr. "imam podesive bučice do 20kg, traku za otpor i klupu"'
+                multiline
+              />
+              <TouchableOpacity
+                style={[styles.saveBtn, recognizingEquipment && styles.disableBtn, { marginTop: 8 }]}
+                onPress={handleRecognizeEquipment}
+                disabled={recognizingEquipment}
+              >
+                <Text style={styles.saveBtnText}>
+                  {recognizingEquipment ? 'Prepoznajem...' : 'Prepoznaj opremu (AI)'}
+                </Text>
+              </TouchableOpacity>
+              {equipmentError ? <Text style={styles.errorText}>{equipmentError}</Text> : null}
+              <View style={[styles.chipRow, { marginTop: 10 }]}>
+                {HOME_EQUIPMENT.map((item) => {
+                  const active = homeEquipment.includes(item);
+                  return (
+                    <TouchableOpacity
+                      key={item}
+                      style={[styles.chip, active && styles.chipActive]}
+                      onPress={() => toggleHomeEquipment(item)}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {EXERCISE_EQUIPMENT_LABEL[item]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={styles.helperText}>
+                Ako ništa ne označiš, prikazuju se sve vježbe (pretpostavka da imaš sve). Označi što
+                stvarno imaš da ti trening prikazuje samo izvedive vježbe.
+              </Text>
+            </>
+          )}
+
+          <TouchableOpacity style={styles.saveBtn} onPress={saveTrainingSettings}>
+            <Text style={styles.saveBtnText}>
+              {trainingSaved
+                ? `Spremljeno ✓ · Cilj: ${profile?.calorie_target ?? 0} kcal`
+                : 'Spremi postavke treninga'}
+            </Text>
+          </TouchableOpacity>
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  container: { padding: 20, gap: 16 },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  helperText: { color: colors.textSecondary, fontSize: 11, marginTop: 6, lineHeight: 15 },
+  input: {
+    backgroundColor: colors.bg,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.textPrimary,
+  },
+  multiline: { minHeight: 60, textAlignVertical: 'top' },
+  saveBtn: {
+    backgroundColor: colors.primaryTint,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  saveBtnText: { color: colors.primary, fontWeight: '700' },
+  disableBtn: { backgroundColor: colors.warningTint },
+  errorText: { color: colors.danger, fontSize: 12, marginTop: 6, lineHeight: 16 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: colors.card,
+  },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: '#fff' },
+  dayMinutesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  dayMinutesLabel: { color: colors.textPrimary, fontWeight: '600', fontSize: 14, width: 40 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepperBtnSmall: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  stepperValueSmall: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, minWidth: 32, textAlign: 'center' },
+});
