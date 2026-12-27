@@ -16,6 +16,7 @@ import { addDays, todayStr } from '@/lib/date';
 import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
 import { connectHealthConnectSteps, getAvgDailyStepsForCalc, isHealthConnectAvailable } from '@/lib/stepsConnect';
+import { connectHealthConnectSleep } from '@/lib/sleepConnect';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
@@ -53,6 +54,9 @@ export default function TreningPostavkeScreen() {
   const [healthConnectAvailable, setHealthConnectAvailable] = useState<boolean | null>(null);
   const [connectingHealthConnect, setConnectingHealthConnect] = useState(false);
   const [healthConnectError, setHealthConnectError] = useState('');
+  const [sleepEnabled, setSleepEnabled] = useState(false);
+  const [connectingSleep, setConnectingSleep] = useState(false);
+  const [sleepError, setSleepError] = useState('');
 
   const load = useCallback(async () => {
     const p = await getProfile(db);
@@ -70,6 +74,7 @@ export default function TreningPostavkeScreen() {
     setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
     setHealthConnectEnabled((await getSetting(db, 'health_connect_enabled')) === '1');
     setHealthConnectAvailable(await isHealthConnectAvailable());
+    setSleepEnabled((await getSetting(db, 'health_connect_sleep_enabled')) === '1');
   }, [db]);
 
   useFocusEffect(
@@ -178,6 +183,29 @@ export default function TreningPostavkeScreen() {
   const handleDisconnectHealthConnect = async () => {
     await setSetting(db, 'health_connect_enabled', '0');
     setHealthConnectEnabled(false);
+  };
+
+  const handleConnectSleep = async () => {
+    setConnectingSleep(true);
+    setSleepError('');
+    try {
+      const granted = await connectHealthConnectSleep();
+      if (granted) {
+        await setSetting(db, 'health_connect_sleep_enabled', '1');
+        setSleepEnabled(true);
+      } else {
+        setSleepError('Dozvola za spavanje nije odobrena.');
+      }
+    } catch (e) {
+      setSleepError(e instanceof Error ? e.message : 'Povezivanje nije uspjelo.');
+    } finally {
+      setConnectingSleep(false);
+    }
+  };
+
+  const handleDisconnectSleep = async () => {
+    await setSetting(db, 'health_connect_sleep_enabled', '0');
+    setSleepEnabled(false);
   };
 
   function updateMinutesForDay(index: number, delta: number) {
@@ -384,6 +412,52 @@ export default function TreningPostavkeScreen() {
                 </TouchableOpacity>
               )}
               {healthConnectError ? <Text style={styles.errorText}>{healthConnectError}</Text> : null}
+            </>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader icon="moon-outline" title="Health Connect (spavanje)" />
+          <Text style={styles.helperText}>
+            Povezivanjem čitamo trajanje sna koje je tvoj telefon ili sat (npr. preko Samsung Health)
+            već zabilježio u Android Health Connect — ništa se dodatno ne mjeri niti šalje na
+            internet, samo se čita taj podatak. Prikazuje se na Početnoj.
+          </Text>
+          {healthConnectAvailable === false && (
+            <Text style={styles.errorText}>
+              Health Connect nije dostupan na ovom uređaju (treba Android 14+ ili instaliranu Health
+              Connect aplikaciju).
+            </Text>
+          )}
+          {healthConnectAvailable !== false && (
+            <>
+              {sleepEnabled ? (
+                <>
+                  <TouchableOpacity style={[styles.saveBtn, { marginTop: 10 }]} onPress={handleDisconnectSleep}>
+                    <Text style={styles.saveBtnText}>Povezano ✓ · Isključi</Text>
+                  </TouchableOpacity>
+                  <View style={styles.hcNoticeBox}>
+                    <Text style={styles.hcNoticeTitle}>Pokazuje 0 sna?</Text>
+                    <Text style={styles.hcNoticeText}>
+                      Samsung Health mora imati uključeno praćenje i dijeljenje spavanja prema Health
+                      Connectu (Samsung Health → ikonica profila → Postavke → Health Connect), a
+                      spavanje mora biti stvarno zabilježeno (ručno u Samsung Health app ili automatski
+                      preko Galaxy Watcha) — telefon sam po sebi ne detektira spavanje bez sata.
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.saveBtn, connectingSleep && styles.disableBtn, { marginTop: 10 }]}
+                  onPress={handleConnectSleep}
+                  disabled={connectingSleep}
+                >
+                  <Text style={styles.saveBtnText}>
+                    {connectingSleep ? 'Povezujem...' : 'Poveži Health Connect'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {sleepError ? <Text style={styles.errorText}>{sleepError}</Text> : null}
             </>
           )}
         </Card>

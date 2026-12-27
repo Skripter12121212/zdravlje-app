@@ -71,6 +71,7 @@ import { CardHeader } from '@/components/ui/CardHeader';
 import { NutritionHeroCard } from '@/components/ui/NutritionHeroCard';
 import { QuickMetricCard } from '@/components/ui/QuickMetricCard';
 import { getAvgDailyStepsForCalc, getTodaySteps } from '@/lib/stepsConnect';
+import { getLastNightSleepMinutes } from '@/lib/sleepConnect';
 import { MealPhotoCard } from '@/components/ui/MealPhotoCard';
 import { ExerciseMediaCard } from '@/components/ui/ExerciseMediaCard';
 import { colors } from '@/lib/theme';
@@ -129,6 +130,7 @@ export default function Home() {
   const [sleepHours, setSleepHours] = useState<number | null>(null);
   const [sleepInput, setSleepInput] = useState('');
   const [sleepAvg7d, setSleepAvg7d] = useState<number | null>(null);
+  const [sleepConnectEnabled, setSleepConnectEnabled] = useState(false);
   const [hiitTimerOpen, setHiitTimerOpen] = useState(false);
   const [dietBreakPromptVisible, setDietBreakPromptVisible] = useState(false);
   const [dietBreakActive, setDietBreakActive] = useState(false);
@@ -155,6 +157,7 @@ export default function Home() {
       cardioToday,
       cardioWeekMinutes,
       healthConnectEnabledRaw,
+      sleepConnectEnabledRaw,
     ] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
@@ -174,6 +177,7 @@ export default function Home() {
       getCardioForDate(db, date),
       getCardioMinutesForRange(db, addDays(date, -6), date),
       getSetting(db, 'health_connect_enabled'),
+      getSetting(db, 'health_connect_sleep_enabled'),
     ]);
     setProfile(p);
     setWater(w);
@@ -200,10 +204,20 @@ export default function Home() {
       setSteps(null);
     }
 
-    const [sleepToday, sleepAvg] = await Promise.all([
+    setSleepConnectEnabled(sleepConnectEnabledRaw === '1');
+    let [sleepToday, sleepAvg] = await Promise.all([
       getSleepForDate(db, date),
       getSleepAverageForRange(db, addDays(date, -6), date),
     ]);
+    if (sleepToday === null && date === todayStr() && sleepConnectEnabledRaw === '1') {
+      const minutes = await getLastNightSleepMinutes();
+      if (minutes !== null) {
+        const hours = Math.round((minutes / 60) * 10) / 10;
+        await addSleepLog(db, date, hours);
+        sleepToday = hours;
+        sleepAvg = await getSleepAverageForRange(db, addDays(date, -6), date);
+      }
+    }
     setSleepHours(sleepToday);
     setSleepInput(sleepToday !== null ? String(sleepToday) : '');
     setSleepAvg7d(sleepAvg);
@@ -603,20 +617,37 @@ export default function Home() {
 
         <Card>
           <CardHeader icon="moon" title="San" />
-          {isToday ? (
-            <View style={styles.cardioAddRow}>
-              <TextInput
-                importantForAutofill="no"
-                style={styles.cardioInput}
-                placeholder="Sati"
-                keyboardType="decimal-pad"
-                value={sleepInput}
-                onChangeText={setSleepInput}
-              />
-              <TouchableOpacity style={styles.waterBtn} onPress={handleSaveSleep}>
-                <Text style={styles.waterBtnText}>Spremi</Text>
-              </TouchableOpacity>
-            </View>
+          {isToday && sleepConnectEnabled ? (
+            <>
+              <Text style={styles.cardValue}>{sleepHours !== null ? `${sleepHours} h` : '—'}</Text>
+              <Text style={styles.emptyText}>
+                Iz Health Connecta.{' '}
+                {!sleepHours && (
+                  <Text style={styles.linkText} onPress={() => router.push('/profil/trening')}>
+                    Zašto 0?
+                  </Text>
+                )}
+              </Text>
+            </>
+          ) : isToday ? (
+            <>
+              <View style={styles.cardioAddRow}>
+                <TextInput
+                  importantForAutofill="no"
+                  style={styles.cardioInput}
+                  placeholder="Sati"
+                  keyboardType="decimal-pad"
+                  value={sleepInput}
+                  onChangeText={setSleepInput}
+                />
+                <TouchableOpacity style={styles.waterBtn} onPress={handleSaveSleep}>
+                  <Text style={styles.waterBtnText}>Spremi</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.emptyText} onPress={() => router.push('/profil/trening')}>
+                <Text style={styles.linkText}>Poveži Health Connect</Text> da se popunjava samo.
+              </Text>
+            </>
           ) : (
             <Text style={styles.cardValue}>{sleepHours !== null ? `${sleepHours} h` : '—'}</Text>
           )}
@@ -871,6 +902,7 @@ const styles = StyleSheet.create({
   streakText: { color: colors.textPrimary, fontWeight: '800', fontSize: 15 },
   motivationText: { color: '#CBB893', fontSize: 13, lineHeight: 18 },
   emptyText: { color: colors.textSecondary, fontSize: 13 },
+  linkText: { color: colors.primary, fontWeight: '700' },
   mealSlot: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
