@@ -977,7 +977,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: spacing.sm + 2,
-    gap: spacing.xs + 2,
+    gap: spacing.sm + 2,
   },
   mealSlotHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealSlotLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textPrimary },

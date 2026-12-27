@@ -2,8 +2,7 @@ import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '@/lib/theme';
-import { MEAL_PHOTOS } from '@/assets/mealPhotos';
-import { EXERCISE_PHOTOS } from '@/assets/exercisePhotos';
+import { resolveCategoryPhotoSource } from '@/lib/categoryPhotoSource';
 
 /**
  * Fotografija po kategoriji jela/vježbe. Ako korisnik nije dodao svoju fotografiju (tap → birač
@@ -31,13 +30,7 @@ export function CategoryPhoto({
   editable?: boolean;
 }) {
   const radius = Math.round(size * 0.28);
-  const defaultSource =
-    categoryId && kind === 'obrok'
-      ? MEAL_PHOTOS[categoryId]
-      : categoryId && kind === 'vjezba'
-        ? EXERCISE_PHOTOS[categoryId]
-        : undefined;
-  const source = uri ? { uri } : defaultSource;
+  const source = resolveCategoryPhotoSource({ uri, categoryId, kind });
 
   return (
     <TouchableOpacity

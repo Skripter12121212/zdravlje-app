@@ -623,7 +623,6 @@ export default function Trening() {
               }}
               actionLabel={isToday ? 'Zamijeni' : undefined}
               onPressAction={isToday ? () => setSubsModalFor(item) : undefined}
-              photoSize={64}
             />
           );
         }}
@@ -917,7 +916,7 @@ const styles = StyleSheet.create({
   },
   setSlotActiveLabel: { color: colors.textPrimary, fontFamily: fonts.extrabold, fontSize: 15 },
   setSlotSuggestion: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  list: { padding: 20, gap: 8 },
+  list: { padding: 20, gap: 12 },
   listTitle: { fontSize: 13, fontFamily: fonts.bold, color: colors.textMuted, marginBottom: 6 },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 10 },
   planRow: {
