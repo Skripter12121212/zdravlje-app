@@ -232,6 +232,12 @@ export default function Napredak() {
     .filter((c) => c[chartField] != null)
     .map((c) => ({ label: formatDateHr(c.date).slice(0, 5), value: c[chartField]! }));
 
+  const weightDeltaKg = latest && previous ? latest.weight_kg - previous.weight_kg : null;
+  const measurementDelta =
+    latest && previous && latest[chartField] != null && previous[chartField] != null
+      ? latest[chartField]! - previous[chartField]!
+      : null;
+
   const latestBodyFat = profile && latest
     ? calculateBodyFatPercent({
         sex: profile.sex,
@@ -264,7 +270,15 @@ export default function Napredak() {
         )}
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Trend kilaže</Text>
+          <View style={styles.cardTitleRow}>
+            <Text style={styles.cardTitle}>Trend kilaže</Text>
+            {weightDeltaKg != null && (
+              <Text style={styles.delta}>
+                {weightDeltaKg > 0 ? '+' : ''}
+                {weightDeltaKg.toFixed(1)} kg
+              </Text>
+            )}
+          </View>
           <LineChart points={chartPoints} />
           {latestBodyFat != null && (
             <Text style={styles.helperText}>Procijenjeni % tjelesne masti (zadnji check-in): {latestBodyFat}%</Text>
@@ -272,7 +286,15 @@ export default function Napredak() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Trend mjera</Text>
+          <View style={styles.cardTitleRow}>
+            <Text style={styles.cardTitle}>Trend mjera</Text>
+            {measurementDelta != null && (
+              <Text style={styles.delta}>
+                {measurementDelta > 0 ? '+' : ''}
+                {measurementDelta.toFixed(1)} cm
+              </Text>
+            )}
+          </View>
           <View style={styles.chipRow}>
             {MEASUREMENT_FIELDS.map((f) => (
               <TouchableOpacity
@@ -444,6 +466,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   cardTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  delta: { fontSize: 13, fontWeight: '800', color: colors.primary },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

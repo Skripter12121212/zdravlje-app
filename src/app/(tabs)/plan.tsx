@@ -721,12 +721,13 @@ const styles = StyleSheet.create({
   },
   generateBtnText: { color: colors.dark, fontWeight: '700' },
   panelToggle: {
+    alignSelf: 'flex-start',
     backgroundColor: colors.primaryTint,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
   },
-  panelToggleText: { color: colors.primary, fontWeight: '700' },
+  panelToggleText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
   input: {
     backgroundColor: colors.bg,
     borderRadius: 10,

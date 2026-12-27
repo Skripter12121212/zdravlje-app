@@ -952,7 +952,7 @@ const styles = StyleSheet.create({
   addOutsideBtn: { paddingVertical: 14, alignItems: 'center' },
   addOutsideBtnText: { color: colors.primary, fontWeight: '700' },
   coreCircuitBtn: {
-    backgroundColor: colors.warningTint,
+    backgroundColor: colors.primaryTint,
     borderRadius: 10,
     padding: 14,
     marginTop: 10,
@@ -997,8 +997,8 @@ const styles = StyleSheet.create({
   },
   restBarAdjustText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   restBarSkip: { color: colors.primary, fontWeight: '700' },
-  coreCircuitBtnText: { color: colors.warningText, fontWeight: '800', fontSize: 14 },
-  coreCircuitBtnHint: { color: colors.warningText, fontSize: 12, marginTop: 4 },
+  coreCircuitBtnText: { color: colors.primary, fontWeight: '800', fontSize: 14 },
+  coreCircuitBtnHint: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   coreCircuitPreview: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 10,
   },
-  coreCircuitPreviewText: { color: colors.warningText, fontWeight: '600', fontSize: 13 },
+  coreCircuitPreviewText: { color: colors.textMuted, fontWeight: '600', fontSize: 13 },
   modalTitle: { fontSize: 20, fontWeight: '800', padding: 20, color: colors.textPrimary },
   exerciseRow: {
     flexDirection: 'row',
