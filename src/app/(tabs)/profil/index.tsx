@@ -45,5 +45,5 @@ export default function PostavkeMenuScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  container: { padding: 20, gap: 12 },
+  container: { padding: 20, gap: 28 },
 });

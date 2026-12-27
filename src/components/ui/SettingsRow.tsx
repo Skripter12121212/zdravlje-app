@@ -1,6 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/lib/theme';
+import { colors, fonts, radius, spacing } from '@/lib/theme';
 
 export function SettingsRow({
   icon,
@@ -31,20 +31,22 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
+    gap: spacing.md + 2,
+    backgroundColor: colors.cardElevated,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
     backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textBox: { flex: 1, gap: 2 },
-  title: { color: colors.textPrimary, fontWeight: '700', fontSize: 15 },
-  subtitle: { color: colors.textSecondary, fontSize: 12 },
+  title: { fontFamily: fonts.bold, color: colors.textPrimary, fontSize: 15 },
+  subtitle: { fontFamily: fonts.regular, color: colors.textSecondary, fontSize: 12 },
 });

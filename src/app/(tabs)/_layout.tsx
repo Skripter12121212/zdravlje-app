@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 export default function TabsLayout() {
   return (
@@ -8,9 +8,10 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
-        headerStyle: { backgroundColor: colors.card },
-        headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
+        tabBarStyle: { backgroundColor: colors.cardElevated, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
+        headerStyle: { backgroundColor: colors.cardElevated },
+        headerTitleStyle: { color: colors.textPrimary, fontFamily: fonts.extrabold, fontSize: 18 },
       }}
     >
       <Tabs.Screen

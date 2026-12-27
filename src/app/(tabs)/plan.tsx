@@ -40,7 +40,7 @@ import { calculateTargets } from '@/lib/calc';
 import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
 import { isDietBreakWeek } from '@/lib/dietBreak';
 import { getDayType } from '@/lib/split';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { CategoryPhoto } from '@/components/CategoryPhoto';
 import { mealPhotoCategoryById, mealPhotoCategoryId } from '@/lib/mealPhotoCategories';
 import { pickCategoryPhoto } from '@/lib/categoryPhotos';
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   dayNavBtn: { padding: 6 },
-  dayLabel: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, minWidth: 110, textAlign: 'center' },
+  dayLabel: { fontSize: 16, fontFamily: fonts.extrabold, color: colors.textPrimary, minWidth: 110, textAlign: 'center' },
   todayBtn: {
     position: 'absolute',
     right: 20,
@@ -676,8 +676,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
   },
-  todayBtnText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
-  container: { padding: 20, gap: 16 },
+  todayBtnText: { color: colors.primary, fontFamily: fonts.bold, fontSize: 12 },
+  container: { padding: 20, gap: 28 },
   card: {
     backgroundColor: colors.card,
     borderRadius: 20,
@@ -686,12 +686,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginBottom: 6 },
+  cardTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 6 },
   helperText: { color: colors.textSecondary, fontSize: 12 },
   dietBreakNote: { color: colors.warningText, fontSize: 12, marginTop: 8, lineHeight: 17 },
-  budgetLine: { color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 8, lineHeight: 17 },
+  budgetLine: { color: colors.primary, fontSize: 12, fontFamily: fonts.semibold, marginTop: 8, lineHeight: 17 },
   budgetOver: { color: colors.danger },
-  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 6 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stepperBtn: {
     width: 40,
@@ -701,8 +701,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: colors.dark, fontSize: 20, fontWeight: '700' },
-  stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center', color: colors.textPrimary },
+  stepperBtnText: { color: colors.dark, fontSize: 20, fontFamily: fonts.bold },
+  stepperValue: { fontSize: 18, fontFamily: fonts.semibold, minWidth: 24, textAlign: 'center', color: colors.textPrimary },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderWidth: 1,
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
+  chipText: { color: colors.textPrimary, fontSize: 13, fontFamily: fonts.semibold },
   chipTextActive: { color: colors.dark },
   generateBtn: {
     backgroundColor: colors.primary,
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 14,
   },
-  generateBtnText: { color: colors.dark, fontWeight: '700' },
+  generateBtnText: { color: colors.dark, fontFamily: fonts.bold },
   panelToggle: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primaryTint,
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 14,
   },
-  panelToggleText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
+  panelToggleText: { color: colors.primary, fontFamily: fonts.bold, fontSize: 12 },
   input: {
     backgroundColor: colors.bg,
     borderRadius: 10,
@@ -741,10 +741,10 @@ const styles = StyleSheet.create({
   },
   pantryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   pantryText: { color: colors.textPrimary, fontSize: 12, flex: 1 },
-  pantryDelete: { color: colors.danger, fontSize: 14, fontWeight: '700', paddingHorizontal: 6 },
-  departmentTitle: { fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+  pantryDelete: { color: colors.danger, fontSize: 14, fontFamily: fonts.bold, paddingHorizontal: 6 },
+  departmentTitle: { fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 2 },
   shoppingItem: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  dayHeading: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  dayHeading: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary },
   mealCard: {
     backgroundColor: colors.card,
     borderRadius: 20,
@@ -756,14 +756,14 @@ const styles = StyleSheet.create({
   mealHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   mealMainText: { flex: 1 },
-  mealType: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, textTransform: 'uppercase' },
-  swapBtn: { color: colors.primary, fontSize: 12, fontWeight: '700' },
-  mealName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 2 },
+  mealType: { fontSize: 12, fontFamily: fonts.bold, color: colors.textSecondary, textTransform: 'uppercase' },
+  swapBtn: { color: colors.primary, fontSize: 12, fontFamily: fonts.bold },
+  mealName: { fontSize: 15, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 2 },
   mealMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   volumeWarning: { fontSize: 11, color: colors.warningText, marginTop: 3, lineHeight: 15 },
-  allergenWarning: { fontSize: 12, color: colors.danger, fontWeight: '700', marginTop: 3, lineHeight: 16 },
-  expandHint: { fontSize: 12, color: colors.primary, fontWeight: '600', marginTop: 6 },
-  recipeLabel: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+  allergenWarning: { fontSize: 12, color: colors.danger, fontFamily: fonts.bold, marginTop: 3, lineHeight: 16 },
+  expandHint: { fontSize: 12, color: colors.primary, fontFamily: fonts.semibold, marginTop: 6 },
+  recipeLabel: { fontSize: 12, fontFamily: fonts.bold, color: colors.textPrimary },
   ingredients: { fontSize: 12, color: colors.textMuted, marginTop: 4, lineHeight: 17 },
   recipeText: { fontSize: 13, color: colors.textPrimary, marginTop: 4, lineHeight: 19 },
 });

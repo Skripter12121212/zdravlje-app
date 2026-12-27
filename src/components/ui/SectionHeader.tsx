@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 export function SectionHeader({
   title,
@@ -25,11 +25,9 @@ export function SectionHeader({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
+    fontFamily: fonts.extrabold,
+    fontSize: 18,
+    color: colors.textPrimary,
   },
-  action: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  action: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
 });

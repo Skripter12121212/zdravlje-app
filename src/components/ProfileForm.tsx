@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
 import { addDays, formatDateHr, todayStr } from '@/lib/date';
 import { DAILY_ACTIVITY_LABEL, DAILY_ACTIVITY_LEVELS, type DailyActivityLevel, type Goal, type Location, type Profile, type Sex } from '@/lib/types';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { FutureDatePicker } from '@/components/FutureDatePicker';
 
 type FormValues = Omit<Profile, 'id' | 'created_at' | 'updated_at'>;
@@ -299,7 +299,7 @@ function Segmented<T extends string>({
 const styles = StyleSheet.create({
   container: { gap: 4 },
   field: { marginBottom: 18 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 8 },
+  label: { fontSize: 14, fontFamily: fonts.semibold, color: colors.textPrimary, marginBottom: 8 },
   fieldHint: { fontSize: 11, color: colors.textSecondary, marginTop: 6 },
   input: {
     borderWidth: 1,
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  segmentText: { color: colors.textPrimary, fontSize: 13, fontWeight: '500' },
+  segmentText: { color: colors.textPrimary, fontSize: 13, fontFamily: fonts.medium },
   segmentTextActive: { color: colors.dark },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   stepperBtn: {
@@ -336,10 +336,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: colors.dark, fontSize: 20, fontWeight: '700' },
+  stepperBtnText: { color: colors.dark, fontSize: 20, fontFamily: fonts.bold },
   stepperValue: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     minWidth: 24,
     textAlign: 'center',
     color: colors.textPrimary,
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
   },
-  previewTitle: { fontWeight: '700', marginBottom: 6, color: colors.textPrimary },
+  previewTitle: { fontFamily: fonts.bold, marginBottom: 6, color: colors.textPrimary },
   previewLine: { fontSize: 15, color: colors.textPrimary },
   previewHint: { fontSize: 12, color: colors.textMuted, marginTop: 6 },
   errorText: { color: colors.danger, fontSize: 12, marginTop: 6 },
@@ -363,5 +363,5 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   submitBtnDisabled: { opacity: 0.5 },
-  submitBtnText: { color: colors.dark, fontSize: 16, fontWeight: '700' },
+  submitBtnText: { color: colors.dark, fontSize: 16, fontFamily: fonts.bold },
 });

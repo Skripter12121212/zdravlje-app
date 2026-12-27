@@ -8,7 +8,7 @@ import { formatDateHr, todayStr } from '@/lib/date';
 import { cancelCreatineReminders } from '@/lib/notifications';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import {
   ALLERGENS,
   BUDGET_PERIOD_LABEL,
@@ -250,8 +250,8 @@ export default function PrehranaPostavkeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  container: { padding: 20, gap: 16 },
-  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  container: { padding: 20, gap: 28 },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 6 },
   helperText: { color: colors.textSecondary, fontSize: 11, marginTop: 6, lineHeight: 15 },
   input: {
     backgroundColor: colors.bg,
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  segmentText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500', textAlign: 'center' },
+  segmentText: { color: colors.textPrimary, fontSize: 12, fontFamily: fonts.medium, textAlign: 'center' },
   segmentTextActive: { color: colors.dark },
   allergenChip: {
     paddingVertical: 8,
@@ -284,8 +284,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   allergenChipActive: { backgroundColor: colors.danger, borderColor: colors.danger },
-  allergenChipText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500' },
-  allergenChipTextActive: { color: '#fff', fontWeight: '700' },
+  allergenChipText: { color: colors.textPrimary, fontSize: 12, fontFamily: fonts.medium },
+  allergenChipTextActive: { color: '#fff', fontFamily: fonts.bold },
   saveBtn: {
     backgroundColor: colors.primaryTint,
     borderRadius: 10,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 14,
   },
-  saveBtnText: { color: colors.primary, fontWeight: '700' },
+  saveBtnText: { color: colors.primary, fontFamily: fonts.bold },
   disableBtn: { backgroundColor: colors.warningTint },
   disableBtnText: { color: colors.danger },
 });

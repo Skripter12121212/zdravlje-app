@@ -7,7 +7,7 @@ import { ProfileForm } from '@/components/ProfileForm';
 import { ensureNotificationsReady } from '@/lib/notifications';
 import { connectHealthConnectSteps, isHealthConnectAvailable } from '@/lib/stepsConnect';
 import { connectHealthConnectSleep } from '@/lib/sleepConnect';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 /**
  * Traži sve "skrivene" dozvole (obavijesti, Health Connect koraci i spavanje) odmah nakon
@@ -63,6 +63,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   container: { padding: 20 },
-  title: { fontSize: 26, fontWeight: '800', color: colors.textPrimary, marginBottom: 6 },
+  title: { fontSize: 26, fontFamily: fonts.extrabold, color: colors.textPrimary, marginBottom: 6 },
   subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 24, lineHeight: 20 },
 });

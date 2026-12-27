@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { exportAllDataToZip } from '@/lib/dataExport';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 export default function BackupScreen() {
   const [exporting, setExporting] = useState(false);
@@ -52,7 +52,7 @@ export default function BackupScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  container: { padding: 20, gap: 16 },
+  container: { padding: 20, gap: 28 },
   helperText: { color: colors.textSecondary, fontSize: 12, marginTop: 8, lineHeight: 17 },
   exportBtn: {
     backgroundColor: colors.primary,
@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 16,
   },
-  exportBtnText: { color: colors.dark, fontWeight: '700' },
+  exportBtnText: { color: colors.dark, fontFamily: fonts.bold },
   errorText: { color: colors.danger, fontSize: 12, marginTop: 10 },
 });

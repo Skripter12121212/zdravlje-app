@@ -19,7 +19,7 @@ import { connectHealthConnectSteps, getAvgDailyStepsForCalc, isHealthConnectAvai
 import { connectHealthConnectSleep } from '@/lib/sleepConnect';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { EXERCISE_EQUIPMENT_LABEL, HOME_EQUIPMENT, type CheckIn, type Location, type Profile } from '@/lib/types';
 
 const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
@@ -470,8 +470,8 @@ export default function TreningPostavkeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  container: { padding: 20, gap: 16 },
-  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  container: { padding: 20, gap: 28 },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 6 },
   helperText: { color: colors.textSecondary, fontSize: 11, marginTop: 6, lineHeight: 15 },
   input: {
     backgroundColor: colors.bg,
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 14,
   },
-  saveBtnText: { color: colors.primary, fontWeight: '700' },
+  saveBtnText: { color: colors.primary, fontFamily: fonts.bold },
   disableBtn: { backgroundColor: colors.warningTint },
   errorText: { color: colors.danger, fontSize: 12, marginTop: 6, lineHeight: 16 },
   hcNoticeBox: {
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 12,
   },
-  hcNoticeTitle: { color: colors.warningText, fontWeight: '700', fontSize: 13, marginBottom: 4 },
+  hcNoticeTitle: { color: colors.warningText, fontFamily: fonts.bold, fontSize: 13, marginBottom: 4 },
   hcNoticeText: { color: colors.warningText, fontSize: 12, lineHeight: 17 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
+  chipText: { color: colors.textPrimary, fontSize: 13, fontFamily: fonts.semibold },
   chipTextActive: { color: colors.dark },
   dayMinutesRow: {
     flexDirection: 'row',
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
   },
-  dayMinutesLabel: { color: colors.textPrimary, fontWeight: '600', fontSize: 14, width: 40 },
+  dayMinutesLabel: { color: colors.textPrimary, fontFamily: fonts.semibold, fontSize: 14, width: 40 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   stepperBtnSmall: {
     width: 30,
@@ -529,6 +529,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: colors.dark, fontSize: 16, fontWeight: '700' },
-  stepperValueSmall: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, minWidth: 32, textAlign: 'center' },
+  stepperBtnText: { color: colors.dark, fontSize: 16, fontFamily: fonts.bold },
+  stepperValueSmall: { fontSize: 15, fontFamily: fonts.bold, color: colors.textPrimary, minWidth: 32, textAlign: 'center' },
 });

@@ -7,7 +7,7 @@ import { getProfile, saveProfile } from '@/db/queries';
 import { SEX_LABEL } from '@/lib/calc';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import type { Profile, Sex } from '@/lib/types';
 
 const SEX_OPTIONS: Sex[] = ['muski', 'zenski'];
@@ -131,8 +131,8 @@ export default function OsobniPodaciScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  container: { padding: 20, gap: 16 },
-  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  container: { padding: 20, gap: 28 },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 6 },
   input: {
     backgroundColor: colors.bg,
     borderRadius: 10,
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  segmentText: { color: colors.textPrimary, fontSize: 13, fontWeight: '500' },
+  segmentText: { color: colors.textPrimary, fontSize: 13, fontFamily: fonts.medium },
   segmentTextActive: { color: colors.dark },
   saveBtn: {
     backgroundColor: colors.primary,
@@ -161,5 +161,5 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: colors.dark, fontWeight: '700' },
+  saveBtnText: { color: colors.dark, fontFamily: fonts.bold },
 });

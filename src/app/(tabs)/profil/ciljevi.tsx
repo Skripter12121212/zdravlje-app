@@ -10,7 +10,7 @@ import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
 import { FutureDatePicker } from '@/components/FutureDatePicker';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { DAILY_ACTIVITY_LABEL, DAILY_ACTIVITY_LEVELS, type CheckIn, type DailyActivityLevel, type Goal, type Profile } from '@/lib/types';
 
 const DEFAULT_TRAINING_MINUTES = [45, 45, 45, 45, 45, 45, 45];
@@ -264,7 +264,7 @@ export default function CiljeviScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  container: { padding: 20, gap: 16 },
+  container: { padding: 20, gap: 28 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -273,11 +273,11 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   rowLabel: { color: colors.textMuted },
-  rowValue: { color: colors.textPrimary, fontWeight: '700' },
+  rowValue: { color: colors.textPrimary, fontFamily: fonts.bold },
   warningText: { color: colors.warningText, fontSize: 12, marginTop: 8, lineHeight: 17 },
   helperText: { color: colors.textSecondary, fontSize: 11, marginTop: 6, lineHeight: 15 },
   errorText: { color: colors.danger, fontSize: 12, marginTop: 6 },
-  fieldLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  fieldLabel: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 6 },
   input: {
     backgroundColor: colors.bg,
     borderRadius: 10,
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
   segmentedDisabled: { opacity: 0.5 },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  segmentText: { color: colors.textPrimary, fontSize: 13, fontWeight: '500' },
+  segmentText: { color: colors.textPrimary, fontSize: 13, fontFamily: fonts.medium },
   segmentTextActive: { color: colors.dark },
   saveBtn: {
     backgroundColor: colors.primary,
@@ -311,5 +311,5 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: colors.dark, fontWeight: '700' },
+  saveBtnText: { color: colors.dark, fontFamily: fonts.bold },
 });

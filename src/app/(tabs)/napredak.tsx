@@ -42,7 +42,7 @@ import { describeProgressPhotos, MissingApiKeyError } from '@/lib/ai';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
 import { LineChart } from '@/components/LineChart';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { WeeklySummaryCard } from '@/components/ui/WeeklySummaryCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
@@ -457,9 +457,9 @@ export default function Napredak() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  container: { padding: 20, gap: 16 },
+  container: { padding: 20, gap: 28 },
   newBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  newBtnText: { color: colors.dark, fontWeight: '700', fontSize: 15 },
+  newBtnText: { color: colors.dark, fontFamily: fonts.bold, fontSize: 15 },
   card: {
     backgroundColor: colors.card,
     borderRadius: 20,
@@ -468,9 +468,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  cardTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  delta: { fontSize: 13, fontWeight: '800', color: colors.primary },
+  delta: { fontSize: 13, fontFamily: fonts.extrabold, color: colors.primary },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   statsLabel: { color: colors.textMuted, fontSize: 13 },
-  statsValue: { color: colors.textPrimary, fontWeight: '700', fontSize: 13 },
+  statsValue: { color: colors.textPrimary, fontFamily: fonts.bold, fontSize: 13 },
   empty: { color: colors.textSecondary },
   compareRow: { flexDirection: 'row', gap: 12 },
   compareCol: { flex: 1, alignItems: 'center', gap: 6 },
@@ -498,22 +498,22 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  historyDate: { color: colors.textPrimary, fontWeight: '600' },
+  historyDate: { color: colors.textPrimary, fontFamily: fonts.semibold },
   historyMeta: { color: colors.textMuted },
   helperText: { fontSize: 12, color: colors.textSecondary, marginTop: 4, lineHeight: 17 },
   errorText: { fontSize: 12, color: colors.danger, marginTop: 4 },
   photoBtnSmall: { alignSelf: 'flex-start', marginTop: 10 },
-  photoBtnSmallText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
+  photoBtnSmallText: { color: colors.primary, fontFamily: fonts.bold, fontSize: 13 },
   disabledBtn: { opacity: 0.6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.cardElevated },
   chipActive: { backgroundColor: colors.warningTint },
-  chipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  chipText: { color: colors.textSecondary, fontSize: 12, fontFamily: fonts.semibold },
   chipTextActive: { color: colors.warning },
-  sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textPrimary, marginTop: 6 },
+  sectionLabel: { fontSize: 13, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 6 },
   fieldHint: { fontSize: 11, color: colors.textSecondary, marginBottom: 2 },
   modalContent: { padding: 20, gap: 12 },
-  modalTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 6 },
+  modalTitle: { fontSize: 22, fontFamily: fonts.extrabold, color: colors.textPrimary, marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -526,9 +526,9 @@ const styles = StyleSheet.create({
   },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   photoThumb: { width: 56, height: 56, borderRadius: 10 },
-  photoLabel: { fontSize: 15, color: colors.textPrimary, fontWeight: '600' },
+  photoLabel: { fontSize: 15, color: colors.textPrimary, fontFamily: fonts.semibold },
   saveBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 10 },
-  saveBtnText: { color: colors.dark, fontWeight: '700' },
+  saveBtnText: { color: colors.dark, fontFamily: fonts.bold },
   cancelBtn: { paddingVertical: 12, alignItems: 'center' },
-  cancelBtnText: { color: colors.textSecondary, fontWeight: '600' },
+  cancelBtnText: { color: colors.textSecondary, fontFamily: fonts.semibold },
 });

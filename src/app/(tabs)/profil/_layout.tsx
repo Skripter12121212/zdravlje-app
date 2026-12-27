@@ -1,12 +1,12 @@
 import { Stack } from 'expo-router';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 export default function ProfilStackLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.card },
-        headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
+        headerStyle: { backgroundColor: colors.cardElevated },
+        headerTitleStyle: { color: colors.textPrimary, fontFamily: fonts.extrabold, fontSize: 18 },
         headerTintColor: colors.primary,
       }}
     >
