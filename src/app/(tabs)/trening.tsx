@@ -59,6 +59,7 @@ import {
 import type { Exercise, Profile, WorkoutSet } from '@/lib/types';
 import { colors } from '@/lib/theme';
 import { CategoryPhoto } from '@/components/CategoryPhoto';
+import { ExerciseMediaCard } from '@/components/ui/ExerciseMediaCard';
 import { exercisePhotoCategoryId } from '@/lib/exercisePhotoCategories';
 import { pickCategoryPhoto } from '@/lib/categoryPhotos';
 
@@ -608,28 +609,21 @@ export default function Trening() {
           const targetSets = isDeloadActive ? applyDeloadToSets(baseTargetSets) : baseTargetSets;
           const photoCategoryId = exercisePhotoCategoryId(item.name);
           return (
-            <View style={styles.planRow}>
-              <CategoryPhoto
-                uri={categoryPhotos[photoCategoryId]}
-                icon="barbell"
-                label={item.name}
-                size={48}
-                onPress={() => handlePickCategoryPhoto(photoCategoryId)}
-              />
-              <TouchableOpacity style={styles.planRowMain} onPress={() => { setSelected(item); setShowDemo(false); }}>
-                <Text style={styles.planRowText}>{item.name}</Text>
-                <Text style={styles.planRowMeta}>
-                  {item.muscle_group} · {targetSets} serije × {item.min_reps}-{item.max_reps}{' '}
-                  {item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'}
-                  {doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}
-                </Text>
-              </TouchableOpacity>
-              {isToday && (
-                <TouchableOpacity onPress={() => setSubsModalFor(item)}>
-                  <Text style={styles.swapBtn}>Zamijeni</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+            <ExerciseMediaCard
+              name={item.name}
+              meta={`${item.muscle_group} · ${targetSets} serije × ${item.min_reps}-${item.max_reps} ${
+                item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'
+              }${doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}`}
+              photoUri={categoryPhotos[photoCategoryId]}
+              onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
+              onPress={() => {
+                setSelected(item);
+                setShowDemo(false);
+              }}
+              actionLabel={isToday ? 'Zamijeni' : undefined}
+              onPressAction={isToday ? () => setSubsModalFor(item) : undefined}
+              photoSize={64}
+            />
           );
         }}
         ListFooterComponent={
