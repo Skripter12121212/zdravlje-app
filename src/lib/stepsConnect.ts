@@ -12,12 +12,19 @@ export async function isHealthConnectAvailable(): Promise<boolean> {
   }
 }
 
-/** Traži dozvolu za čitanje koraka (npr. iz Samsung Health preko Health Connecta). */
+/**
+ * Traži dozvolu za čitanje koraka (npr. iz Samsung Health preko Health Connecta). Uz 'Steps' traži
+ * i 'ReadHealthDataHistory' - bez nje Health Connect vraća samo podatke zabilježene NAKON ovog
+ * trenutka, ne i povijesne (npr. korake od jutros prije spajanja).
+ */
 export async function connectHealthConnectSteps(): Promise<boolean> {
   try {
     const initialized = await initialize();
     if (!initialized) return false;
-    const granted = await requestPermission([{ accessType: 'read', recordType: 'Steps' }]);
+    const granted = await requestPermission([
+      { accessType: 'read', recordType: 'Steps' },
+      { accessType: 'read', recordType: 'ReadHealthDataHistory' },
+    ]);
     return granted.some((p) => p.recordType === 'Steps');
   } catch {
     return false;

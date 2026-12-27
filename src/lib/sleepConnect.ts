@@ -1,11 +1,18 @@
 import { aggregateRecord, initialize, requestPermission } from 'react-native-health-connect';
 
-/** Traži dozvolu za čitanje spavanja (npr. iz Samsung Health preko Health Connecta). */
+/**
+ * Traži dozvolu za čitanje spavanja (npr. iz Samsung Health preko Health Connecta). Uz
+ * 'SleepSession' traži i 'ReadHealthDataHistory' - bez nje Health Connect vraća samo podatke
+ * zabilježene NAKON ovog trenutka, ne i povijesne (npr. sinoćnje spavanje prije spajanja).
+ */
 export async function connectHealthConnectSleep(): Promise<boolean> {
   try {
     const initialized = await initialize();
     if (!initialized) return false;
-    const granted = await requestPermission([{ accessType: 'read', recordType: 'SleepSession' }]);
+    const granted = await requestPermission([
+      { accessType: 'read', recordType: 'SleepSession' },
+      { accessType: 'read', recordType: 'ReadHealthDataHistory' },
+    ]);
     return granted.some((p) => p.recordType === 'SleepSession');
   } catch {
     return false;
