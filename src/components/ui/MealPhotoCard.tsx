@@ -1,0 +1,59 @@
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@/lib/theme';
+import { CategoryPhoto } from '@/components/CategoryPhoto';
+
+/**
+ * Redak obroka s većom, fotografijski dominantnom karticom (zamjena za tanki tekstualni redak s
+ * malom 44px minijaturom). Fotografija i dalje dolazi iz istog `CategoryPhoto`/`category_photos`
+ * sustava — ovo je samo veći, vizualno istaknutiji prikaz istih podataka.
+ */
+export function MealPhotoCard({
+  name,
+  meta,
+  warning,
+  photoUri,
+  photoIcon,
+  onPressPhoto,
+  onDelete,
+  photoSize = 56,
+}: {
+  name: string;
+  meta: string;
+  warning?: string;
+  photoUri?: string;
+  photoIcon: keyof typeof Ionicons.glyphMap;
+  onPressPhoto: () => void;
+  onDelete?: () => void;
+  photoSize?: number;
+}) {
+  return (
+    <View style={styles.row}>
+      <CategoryPhoto uri={photoUri} icon={photoIcon} label={name} size={photoSize} onPress={onPressPhoto} />
+      <View style={styles.main}>
+        <Text style={styles.title}>{name}</Text>
+        <Text style={styles.meta}>{meta}</Text>
+        {warning && <Text style={styles.warning}>{warning}</Text>}
+      </View>
+      {onDelete && (
+        <TouchableOpacity onPress={onDelete}>
+          <Text style={styles.delete}>Obriši</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+  },
+  main: { flex: 1, gap: 2 },
+  title: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  meta: { fontSize: 12, color: colors.textSecondary },
+  warning: { fontSize: 11, fontWeight: '700', color: colors.danger, marginTop: 2 },
+  delete: { color: colors.danger, fontSize: 12, fontWeight: '600', marginLeft: 10 },
+});

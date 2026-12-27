@@ -66,10 +66,12 @@ import {
   getTargetSets,
 } from '@/lib/split';
 import { ProgressBar } from '@/components/ProgressBar';
-import { CircularProgress } from '@/components/CircularProgress';
-import { CategoryPhoto } from '@/components/CategoryPhoto';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
+import { NutritionHeroCard } from '@/components/ui/NutritionHeroCard';
+import { QuickMetricCard } from '@/components/ui/QuickMetricCard';
+import { MealPhotoCard } from '@/components/ui/MealPhotoCard';
+import { ExerciseMediaCard } from '@/components/ui/ExerciseMediaCard';
 import { colors } from '@/lib/theme';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
@@ -450,32 +452,19 @@ export default function Home() {
           </View>
         )}
 
-        <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroHeaderCol}>
-              <View style={styles.heroHeader}>
-                <Ionicons name="flame" size={20} color={colors.primary} />
-                <Text style={styles.heroTitle}>Kalorije</Text>
-              </View>
-              <Text style={styles.heroValue}>
-                {Math.round(totals.calories)}{' '}
-                <Text style={styles.heroValueGoal}>/ {effectiveCalorieTarget} kcal</Text>
-              </Text>
-            </View>
-            <CircularProgress progress={totals.calories / effectiveCalorieTarget} size={72} strokeWidth={8}>
-              <Text style={styles.heroRingPct}>
-                {Math.round((totals.calories / effectiveCalorieTarget) * 100)}%
-              </Text>
-            </CircularProgress>
-          </View>
-          <ProgressBar progress={totals.calories / effectiveCalorieTarget} color={colors.primary} />
-          {dietBreakActive && (
-            <Text style={styles.emptyText}>
-              Diet break tjedan — cilj je privremeno na održavanju ({effectiveCalorieTarget} kcal)
-              umjesto deficita.
-            </Text>
-          )}
-        </View>
+        <NutritionHeroCard
+          calories={totals.calories}
+          calorieTarget={effectiveCalorieTarget}
+          macros={[
+            { label: 'Proteini', value: totals.protein_g, target: profile.protein_target_g, color: colors.primary },
+            { label: 'Masti (min.)', value: totals.fat_g, target: profile.fat_target_g, color: colors.warning },
+          ]}
+          note={
+            dietBreakActive
+              ? `Diet break tjedan — cilj je privremeno na održavanju (${effectiveCalorieTarget} kcal) umjesto deficita.`
+              : undefined
+          }
+        />
 
         {dietBreakPromptVisible && (
           <View style={styles.dietBreakCard}>
@@ -503,33 +492,15 @@ export default function Home() {
           </View>
         )}
 
-        <Card>
-          <CardHeader icon="egg" title="Proteini" />
-          <Text style={styles.cardValue}>
-            {Math.round(totals.protein_g)} / {profile.protein_target_g} g
-          </Text>
-          <ProgressBar progress={totals.protein_g / profile.protein_target_g} color={colors.primary} />
-        </Card>
-
-        <Card>
-          <CardHeader icon="water-outline" title="Masti (minimum)" />
-          <Text style={styles.cardValue}>
-            {Math.round(totals.fat_g)} / {profile.fat_target_g} g
-          </Text>
-          <ProgressBar progress={totals.fat_g / profile.fat_target_g} color={colors.primary} />
-          <Text style={styles.emptyText}>Ovo je minimum, ne strop — manje je rizik, više je u redu.</Text>
-        </Card>
-
-        <Card>
-          <CardHeader icon="water" title="Voda" />
-          <Text style={styles.cardValue}>
-            {water} / {waterGoal} ml
-          </Text>
-          <ProgressBar progress={water / waterGoal} color={colors.primary} />
-          <TouchableOpacity style={styles.waterBtn} onPress={handleAddWater}>
-            <Text style={styles.waterBtnText}>+ {WATER_STEP} ml</Text>
-          </TouchableOpacity>
-        </Card>
+        <View style={styles.quickMetricRow}>
+          <QuickMetricCard
+            icon="water"
+            value={`${water} ml`}
+            meta={`/ ${waterGoal} ml`}
+            ctaLabel={`+ ${WATER_STEP} ml`}
+            onPressCta={handleAddWater}
+          />
+        </View>
 
         <Card>
           <CardHeader icon="bicycle" title="Cardio (zadnjih 7 dana)" />
@@ -697,24 +668,15 @@ export default function Home() {
                   entries.map((m) => {
                     const photoCategoryId = mealPhotoCategoryId(m.name);
                     return (
-                      <View key={m.id} style={styles.listRow}>
-                        <CategoryPhoto
-                          uri={categoryPhotos[photoCategoryId]}
-                          icon={mealPhotoCategoryById(photoCategoryId).icon}
-                          label={m.name}
-                          size={44}
-                          onPress={() => handlePickCategoryPhoto(photoCategoryId)}
-                        />
-                        <View style={styles.listRowMain}>
-                          <Text style={styles.listRowTitle}>{m.name}</Text>
-                          <Text style={styles.listRowMeta}>
-                            {m.calories} kcal · {m.protein_g} g proteina
-                          </Text>
-                        </View>
-                        <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
-                          <Text style={styles.deleteBtn}>Obriši</Text>
-                        </TouchableOpacity>
-                      </View>
+                      <MealPhotoCard
+                        key={m.id}
+                        name={m.name}
+                        meta={`${m.calories} kcal · ${m.protein_g} g proteina`}
+                        photoUri={categoryPhotos[photoCategoryId]}
+                        photoIcon={mealPhotoCategoryById(photoCategoryId).icon}
+                        onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
+                        onDelete={() => handleDeleteMeal(m.id)}
+                      />
                     );
                   })
                 )}
@@ -733,24 +695,15 @@ export default function Home() {
               {extras.map((m) => {
                 const photoCategoryId = mealPhotoCategoryId(m.name);
                 return (
-                  <View key={m.id} style={styles.listRow}>
-                    <CategoryPhoto
-                      uri={categoryPhotos[photoCategoryId]}
-                      icon={mealPhotoCategoryById(photoCategoryId).icon}
-                      label={m.name}
-                      size={44}
-                      onPress={() => handlePickCategoryPhoto(photoCategoryId)}
-                    />
-                    <View style={styles.listRowMain}>
-                      <Text style={styles.listRowTitle}>{m.name}</Text>
-                      <Text style={styles.listRowMeta}>
-                        {m.calories} kcal · {m.protein_g} g proteina
-                      </Text>
-                    </View>
-                    <TouchableOpacity onPress={() => handleDeleteMeal(m.id)}>
-                      <Text style={styles.deleteBtn}>Obriši</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <MealPhotoCard
+                    key={m.id}
+                    name={m.name}
+                    meta={`${m.calories} kcal · ${m.protein_g} g proteina`}
+                    photoUri={categoryPhotos[photoCategoryId]}
+                    photoIcon={mealPhotoCategoryById(photoCategoryId).icon}
+                    onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
+                    onDelete={() => handleDeleteMeal(m.id)}
+                  />
                 );
               })}
             </View>
@@ -777,22 +730,13 @@ export default function Home() {
               const targetSets = getTargetSets(focusGroups.includes(ex.muscle_group));
               const photoCategoryId = exercisePhotoCategoryId(ex.name);
               return (
-                <View key={ex.id} style={styles.listRow}>
-                  <CategoryPhoto
-                    uri={categoryPhotos[photoCategoryId]}
-                    icon="barbell"
-                    label={ex.name}
-                    size={44}
-                    onPress={() => handlePickCategoryPhoto(photoCategoryId)}
-                  />
-                  <View style={styles.listRowMain}>
-                    <Text style={styles.listRowTitle}>{ex.name}</Text>
-                    <Text style={styles.listRowMeta}>
-                      {ex.muscle_group} · {targetSets} serije
-                      {doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}
-                    </Text>
-                  </View>
-                </View>
+                <ExerciseMediaCard
+                  key={ex.id}
+                  name={ex.name}
+                  meta={`${ex.muscle_group} · ${targetSets} serije${doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}`}
+                  photoUri={categoryPhotos[photoCategoryId]}
+                  onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
+                />
               );
             })
           )}
@@ -868,21 +812,7 @@ const styles = StyleSheet.create({
   todayBtnText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
   container: { padding: 20, paddingTop: 8, gap: 16 },
   cardValue: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
-  heroCard: {
-    backgroundColor: colors.card,
-    borderRadius: 18,
-    padding: 20,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroHeaderCol: { gap: 6 },
-  heroHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroTitle: { fontSize: 14, color: colors.textMuted, fontWeight: '700' },
-  heroValue: { fontSize: 30, fontWeight: '800', color: colors.textPrimary },
-  heroValueGoal: { fontSize: 16, fontWeight: '600', color: colors.textSecondary },
-  heroRingPct: { fontSize: 15, fontWeight: '800', color: colors.primary },
+  quickMetricRow: { flexDirection: 'row', gap: 10 },
   waterBtn: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primaryTint,
