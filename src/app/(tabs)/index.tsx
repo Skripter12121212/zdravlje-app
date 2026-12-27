@@ -475,7 +475,7 @@ export default function Home() {
           <View style={styles.motivationCard}>
             <View style={styles.streakRow}>
               <View style={styles.streakIconBadge}>
-                <Ionicons name="flash" size={15} color={colors.primary} />
+                <Ionicons name="flash" size={17} color={colors.primary} />
               </View>
               <Text style={styles.streakText}>
                 {streak.current > 0 ? `${streak.current} dana zaredom` : 'Pokreni niz danas'}
@@ -895,10 +895,10 @@ const styles = StyleSheet.create({
   },
   dayNavBtn: { padding: 6 },
   dayLabel: {
-    fontFamily: fonts.bold,
-    fontSize: 17,
+    fontFamily: fonts.extrabold,
+    fontSize: 20,
     color: colors.textPrimary,
-    minWidth: 120,
+    minWidth: 130,
     textAlign: 'center',
   },
   todayBtn: {
@@ -910,8 +910,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   todayBtnText: { fontFamily: fonts.semibold, color: colors.primary, fontSize: 12 },
-  container: { padding: spacing.xl, paddingTop: spacing.sm, gap: spacing.lg },
-  cardValue: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.textPrimary },
+  container: { padding: spacing.xl, paddingTop: spacing.md, gap: spacing.xxl },
+  cardValue: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.textPrimary },
   quickMetricRow: { flexDirection: 'row', gap: spacing.sm + 2 },
   waterBtn: {
     alignSelf: 'flex-start',
@@ -934,17 +934,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: spacing.lg,
     gap: spacing.sm,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.primary,
   },
   streakRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   streakIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: radius.sm,
+    width: 32,
+    height: 32,
+    borderRadius: radius.md,
     backgroundColor: 'rgba(212, 175, 106, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  streakText: { fontFamily: fonts.bold, color: colors.textPrimary, fontSize: 15 },
+  streakText: { fontFamily: fonts.extrabold, color: colors.textPrimary, fontSize: 16 },
   motivationText: { fontFamily: fonts.regular, color: '#CBB893', fontSize: 13, lineHeight: 18 },
   emptyText: { fontFamily: fonts.regular, color: colors.textSecondary, fontSize: 13 },
   linkText: { fontFamily: fonts.semibold, color: colors.primary },

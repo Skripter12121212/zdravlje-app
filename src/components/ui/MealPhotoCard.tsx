@@ -16,7 +16,7 @@ export function MealPhotoCard({
   photoIcon,
   onPressPhoto,
   onDelete,
-  photoSize = 56,
+  photoSize = 68,
 }: {
   name: string;
   meta: string;

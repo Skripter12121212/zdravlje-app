@@ -8,14 +8,14 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
+    backgroundColor: colors.cardElevated,
+    borderRadius: radius.xl + 4,
     padding: spacing.xl,
-    gap: spacing.sm,
+    gap: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
     ...Platform.select({
-      android: { elevation: 3 },
+      android: { elevation: 5 },
       default: {
         shadowColor: '#000',
         shadowOpacity: 0.25,

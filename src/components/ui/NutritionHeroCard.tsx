@@ -28,24 +28,27 @@ export function NutritionHeroCard({
   note?: string;
 }) {
   const caloriesProgress = calorieTarget > 0 ? calories / calorieTarget : 0;
+  const remaining = Math.round(calorieTarget) - Math.round(calories);
 
   return (
-    <LinearGradient colors={[colors.card, '#15141A']} style={styles.card}>
-      <View style={styles.topRow}>
-        <View style={styles.headerCol}>
-          <View style={styles.headerRow}>
-            <Ionicons name="flame" size={18} color={colors.primary} />
-            <Text style={styles.sectionTitle}>Kalorije</Text>
-          </View>
-          <Text style={styles.value}>
-            {Math.round(calories)} <Text style={styles.valueGoal}>/ {Math.round(calorieTarget)} kcal</Text>
-          </Text>
-          {note && <Text style={styles.note}>{note}</Text>}
+    <LinearGradient colors={[colors.cardElevated, colors.card, '#121117']} style={styles.card}>
+      <View style={styles.headerRow}>
+        <View style={styles.iconBadge}>
+          <Ionicons name="flame" size={20} color={colors.primary} />
         </View>
-        <CircularProgress progress={caloriesProgress} size={84} strokeWidth={9}>
-          <Text style={styles.ringPct}>{Math.round(caloriesProgress * 100)}%</Text>
+        <Text style={styles.sectionTitle}>Kalorije danas</Text>
+      </View>
+
+      <View style={styles.ringWrap}>
+        <CircularProgress progress={caloriesProgress} size={168} strokeWidth={14}>
+          <Text style={styles.ringValue}>{Math.round(calories)}</Text>
+          <Text style={styles.ringGoal}>/ {Math.round(calorieTarget)} kcal</Text>
+          <Text style={styles.ringRemaining}>
+            {remaining >= 0 ? `Preostalo ${remaining}` : `Preko za ${Math.abs(remaining)}`}
+          </Text>
         </CircularProgress>
       </View>
+      {note && <Text style={styles.note}>{note}</Text>}
 
       {macros.length > 0 && (
         <View style={styles.macroRow}>
@@ -71,28 +74,37 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.xl + 4,
-    padding: spacing.xl,
+    borderRadius: radius.xl + 8,
+    padding: spacing.xxl,
     gap: spacing.lg,
+    alignItems: 'center',
   },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  headerCol: { flex: 1, gap: spacing.xs },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'flex-start' },
+  iconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionTitle: {
     fontFamily: fonts.semibold,
-    fontSize: 12,
+    fontSize: 13,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.textMuted,
   },
-  value: { fontFamily: fonts.extrabold, fontSize: 30, color: colors.textPrimary },
-  valueGoal: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
-  note: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  ringPct: { fontFamily: fonts.extrabold, fontSize: 15, color: colors.primary },
+  ringWrap: { paddingVertical: spacing.sm },
+  ringValue: { fontFamily: fonts.extrabold, fontSize: 40, color: colors.textPrimary, lineHeight: 44 },
+  ringGoal: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  ringRemaining: { fontFamily: fonts.semibold, fontSize: 12, color: colors.primary, marginTop: 6 },
+  note: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, textAlign: 'center' },
   macroRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingTop: spacing.md + 2,
+    width: '100%',
+    paddingTop: spacing.lg,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },

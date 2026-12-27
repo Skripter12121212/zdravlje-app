@@ -14,7 +14,7 @@ export function ExerciseMediaCard({
   onPress,
   actionLabel,
   onPressAction,
-  photoSize = 56,
+  photoSize = 68,
 }: {
   name: string;
   meta: string;

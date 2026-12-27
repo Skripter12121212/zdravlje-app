@@ -6,7 +6,7 @@ export function CardHeader({ icon, title }: { icon: keyof typeof Ionicons.glyphM
   return (
     <View style={styles.row}>
       <View style={styles.iconBadge}>
-        <Ionicons name={icon} size={15} color={colors.primary} />
+        <Ionicons name={icon} size={18} color={colors.primary} />
       </View>
       <Text style={styles.title}>{title}</Text>
     </View>
@@ -14,20 +14,19 @@ export function CardHeader({ icon, title }: { icon: keyof typeof Ionicons.glyphM
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.sm,
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
     backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontFamily: fonts.semibold,
-    fontSize: 13,
-    color: colors.textSecondary,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    color: colors.textPrimary,
+    letterSpacing: 0.2,
   },
 });
