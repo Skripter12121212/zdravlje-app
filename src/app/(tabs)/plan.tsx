@@ -543,8 +543,8 @@ export default function Plan() {
               })()}
 
             {day ? (
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>
+              <>
+                <Text style={styles.dayHeading}>
                   {DAY_LABEL_HR[day.day_offset]} · {formatDateHr(selectedDate)}
                   {trainingDayOffsets.includes(day.day_offset) ? ' 🏋️' : ''}
                 </Text>
@@ -556,7 +556,7 @@ export default function Plan() {
                     meal.ingredients.map((ing) => ing.name)
                   );
                   return (
-                    <View key={i} style={styles.mealBlock}>
+                    <View key={i} style={styles.mealCard}>
                       <View style={styles.mealHeaderRow}>
                         <Text style={styles.mealType}>{MEAL_TYPE_LABEL[meal.type]}</Text>
                         <TouchableOpacity
@@ -620,7 +620,7 @@ export default function Plan() {
                     </View>
                   );
                 })}
-              </View>
+              </>
             ) : (
               <View style={styles.card}>
                 <Text style={styles.helperText}>
@@ -740,7 +740,15 @@ const styles = StyleSheet.create({
   pantryDelete: { color: colors.danger, fontSize: 14, fontWeight: '700', paddingHorizontal: 6 },
   departmentTitle: { fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
   shoppingItem: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  mealBlock: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 8 },
+  dayHeading: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  mealCard: {
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 16,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   mealHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   mealMainText: { flex: 1 },
