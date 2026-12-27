@@ -12,7 +12,6 @@ export function CircularProgress({
   strokeWidth = 10,
   color = colors.primary,
   trackColor = 'rgba(255,255,255,0.08)',
-  glow = false,
   children,
 }: {
   progress: number;
@@ -20,7 +19,6 @@ export function CircularProgress({
   strokeWidth?: number;
   color?: string;
   trackColor?: string;
-  glow?: boolean;
   children?: ReactNode;
 }) {
   const pct = Math.max(0, Math.min(1, progress));
@@ -44,19 +42,6 @@ export function CircularProgress({
 
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
-      {glow && (
-        <View
-          style={[
-            styles.glow,
-            {
-              width: size * 1.35,
-              height: size * 1.35,
-              borderRadius: (size * 1.35) / 2,
-              backgroundColor: color,
-            },
-          ]}
-        />
-      )}
       <Svg width={size} height={size}>
         <Circle
           cx={size / 2}
@@ -88,5 +73,4 @@ export function CircularProgress({
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   center: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  glow: { position: 'absolute', opacity: 0.12 },
 });

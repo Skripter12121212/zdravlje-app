@@ -41,7 +41,7 @@ export function NutritionHeroCard({
       </View>
 
       <View style={styles.ringWrap}>
-        <CircularProgress progress={caloriesProgress} size={168} strokeWidth={14} color={ringColor} glow>
+        <CircularProgress progress={caloriesProgress} size={168} strokeWidth={14} color={ringColor}>
           <Text style={styles.ringValue}>{Math.round(calories)}</Text>
           <Text style={styles.ringGoal}>/ {Math.round(calorieTarget)} kcal</Text>
           <Text style={[styles.ringRemaining, { color: ringColor }]}>
