@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, fonts, radius, spacing } from '@/lib/theme';
+import { colors, fonts, progressStatusColor, radius, spacing } from '@/lib/theme';
 import { CircularProgress } from '@/components/CircularProgress';
 
 interface MacroRing {
@@ -29,21 +29,22 @@ export function NutritionHeroCard({
 }) {
   const caloriesProgress = calorieTarget > 0 ? calories / calorieTarget : 0;
   const remaining = Math.round(calorieTarget) - Math.round(calories);
+  const ringColor = progressStatusColor(caloriesProgress, { overIsBad: true });
 
   return (
     <LinearGradient colors={[colors.cardElevated, colors.card, '#121117']} style={styles.card}>
       <View style={styles.headerRow}>
-        <View style={styles.iconBadge}>
-          <Ionicons name="flame" size={20} color={colors.primary} />
-        </View>
+        <LinearGradient colors={['#E8C988', colors.primary]} style={styles.iconBadge}>
+          <Ionicons name="flame" size={20} color={colors.dark} />
+        </LinearGradient>
         <Text style={styles.sectionTitle}>Kalorije danas</Text>
       </View>
 
       <View style={styles.ringWrap}>
-        <CircularProgress progress={caloriesProgress} size={168} strokeWidth={14}>
+        <CircularProgress progress={caloriesProgress} size={168} strokeWidth={14} color={ringColor} glow>
           <Text style={styles.ringValue}>{Math.round(calories)}</Text>
           <Text style={styles.ringGoal}>/ {Math.round(calorieTarget)} kcal</Text>
-          <Text style={styles.ringRemaining}>
+          <Text style={[styles.ringRemaining, { color: ringColor }]}>
             {remaining >= 0 ? `Preostalo ${remaining}` : `Preko za ${Math.abs(remaining)}`}
           </Text>
         </CircularProgress>
@@ -54,9 +55,10 @@ export function NutritionHeroCard({
         <View style={styles.macroRow}>
           {macros.map((macro) => {
             const pct = macro.target > 0 ? macro.value / macro.target : 0;
+            const macroColor = pct >= 0.9 ? colors.success : macro.color;
             return (
               <View key={macro.label} style={styles.macroCol}>
-                <CircularProgress progress={pct} size={52} strokeWidth={6} color={macro.color} />
+                <CircularProgress progress={pct} size={52} strokeWidth={6} color={macroColor} />
                 <Text style={styles.macroValue}>
                   {Math.round(macro.value)} / {Math.round(macro.target)} g
                 </Text>
@@ -84,7 +86,6 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: radius.md,
-    backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

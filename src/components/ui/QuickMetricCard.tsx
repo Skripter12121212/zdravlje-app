@@ -7,12 +7,14 @@ import { colors, fonts, radius, spacing } from '@/lib/theme';
 export function QuickMetricCard({
   icon,
   value,
+  valueColor,
   meta,
   ctaLabel,
   onPressCta,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   value: string;
+  valueColor?: string;
   meta?: string;
   ctaLabel?: string;
   onPressCta?: () => void;
@@ -22,7 +24,7 @@ export function QuickMetricCard({
       <LinearGradient colors={['#E8C988', colors.primary]} style={styles.iconBadge}>
         <Ionicons name={icon} size={17} color={colors.dark} />
       </LinearGradient>
-      <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.value, valueColor && { color: valueColor }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       {meta && <Text style={styles.meta}>{meta}</Text>}

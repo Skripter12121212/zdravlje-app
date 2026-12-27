@@ -74,7 +74,7 @@ import { getAvgDailyStepsForCalc, getTodaySteps } from '@/lib/stepsConnect';
 import { getLastNightSleepMinutes } from '@/lib/sleepConnect';
 import { MealPhotoCard } from '@/components/ui/MealPhotoCard';
 import { ExerciseMediaCard } from '@/components/ui/ExerciseMediaCard';
-import { colors, fonts, radius, spacing } from '@/lib/theme';
+import { colors, fonts, progressStatusColor, radius, spacing } from '@/lib/theme';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { AddMealModal } from '@/components/AddMealModal';
 import { exercisePhotoCategoryId } from '@/lib/exercisePhotoCategories';
@@ -529,6 +529,7 @@ export default function Home() {
           <QuickMetricCard
             icon="water"
             value={`${water} ml`}
+            valueColor={waterGoal > 0 ? progressStatusColor(water / waterGoal) : undefined}
             meta={`/ ${waterGoal} ml`}
             ctaLabel={`+ ${WATER_STEP} ml`}
             onPressCta={handleAddWater}
@@ -560,7 +561,7 @@ export default function Home() {
           </Text>
           <ProgressBar
             progress={weekCardioMinutes / cardioGoalMinutes(profile.goal)}
-            color={colors.primary}
+            color={progressStatusColor(weekCardioMinutes / cardioGoalMinutes(profile.goal))}
           />
 
           {cardioEntries.map((c) => (

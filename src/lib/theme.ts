@@ -21,7 +21,22 @@ export const colors = {
 
   danger: '#E0574C',
   dark: '#000000',
+
+  success: '#6FBF83',
+  successTint: '#16251A',
 };
+
+/**
+ * Semantička boja stanja napretka prema cilju (0 = nema napretka, 1 = cilj postignut),
+ * kao kod WHOOP/Oura — umjesto da sve uvijek bude zlatno, boja signalizira "dobro/oprez/loše".
+ * Zlatna ostaje za "u tijeku" (normalno stanje), da brend i dalje bude zlatan, ne šaren.
+ */
+export function progressStatusColor(progress: number, { overIsBad = false }: { overIsBad?: boolean } = {}): string {
+  if (overIsBad && progress > 1.15) return colors.danger;
+  if (progress >= 0.9) return colors.success;
+  if (progress >= 0.5) return colors.primary;
+  return colors.warning;
+}
 
 /** Inter — ista obitelj fontova kao u dizajn-konceptu. Učitava se preko @expo-google-fonts/inter. */
 export const fonts = {

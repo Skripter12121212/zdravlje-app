@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors } from '@/lib/theme';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function CircularProgress({
   progress,
@@ -9,6 +12,7 @@ export function CircularProgress({
   strokeWidth = 10,
   color = colors.primary,
   trackColor = 'rgba(255,255,255,0.08)',
+  glow = false,
   children,
 }: {
   progress: number;
@@ -16,15 +20,43 @@ export function CircularProgress({
   strokeWidth?: number;
   color?: string;
   trackColor?: string;
+  glow?: boolean;
   children?: ReactNode;
 }) {
   const pct = Math.max(0, Math.min(1, progress));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - pct);
+
+  const [animatedPct] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(animatedPct, {
+      toValue: pct,
+      duration: 900,
+      useNativeDriver: false,
+    }).start();
+  }, [pct, animatedPct]);
+
+  const dashOffset = animatedPct.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circumference, 0],
+  });
 
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
+      {glow && (
+        <View
+          style={[
+            styles.glow,
+            {
+              width: size * 1.35,
+              height: size * 1.35,
+              borderRadius: (size * 1.35) / 2,
+              backgroundColor: color,
+            },
+          ]}
+        />
+      )}
       <Svg width={size} height={size}>
         <Circle
           cx={size / 2}
@@ -34,7 +66,7 @@ export function CircularProgress({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -56,4 +88,5 @@ export function CircularProgress({
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   center: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  glow: { position: 'absolute', opacity: 0.12 },
 });
