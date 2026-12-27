@@ -40,6 +40,7 @@ import {
 } from '@/lib/calc';
 import { describeProgressPhotos, MissingApiKeyError } from '@/lib/ai';
 import { pickAndStorePhoto } from '@/lib/photos';
+import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
 import { LineChart } from '@/components/LineChart';
 import { colors } from '@/lib/theme';
 import { WeeklySummaryCard } from '@/components/ui/WeeklySummaryCard';
@@ -166,6 +167,7 @@ export default function Napredak() {
       const perWeekday: number[] = minutesRaw ? JSON.parse(minutesRaw) : [45, 45, 45, 45, 45, 45, 45];
       const strengthMinutes = perWeekday.reduce((sum, m) => sum + m, 0);
       const cardioLogs = await getCardioLogsForRange(db, addDays(todayStr(), -6), todayStr());
+      const avgDailySteps = await getAvgDailyStepsForCalc(db);
       const baseInput = {
         age: profile.age,
         height_cm: profile.height_cm,
@@ -174,6 +176,7 @@ export default function Napredak() {
         goal: profile.goal,
         days_per_week: profile.days_per_week,
         daily_activity_level: profile.daily_activity_level,
+        avg_daily_steps: avgDailySteps,
         target_weight_kg: profile.target_weight_kg,
         target_date: profile.target_date,
         weekly_strength_minutes: strengthMinutes,

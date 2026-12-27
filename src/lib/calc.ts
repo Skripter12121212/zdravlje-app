@@ -9,8 +9,14 @@ export interface CalorieInput {
   days_per_week: number;
   target_weight_kg?: number | null;
   target_date?: string | null;
-  /** Svakodnevna aktivnost NEZAVISNO od treninga (posao, kretanje tijekom dana). */
+  /** Svakodnevna aktivnost NEZAVISNO od treninga (posao, kretanje tijekom dana) — koristi se SAMO ako avg_daily_steps nije poznat. */
   daily_activity_level?: DailyActivityLevel;
+  /**
+   * Prosječni stvarni dnevni koraci (Health Connect, zadnjih ~7 dana) — kad je poznat, zamjenjuje
+   * daily_activity_level kao preciznija, individualna procjena NEAT-a umjesto gruba 3-stupanjska
+   * procjena (vidi stepsKcalPerDay ispod).
+   */
+  avg_daily_steps?: number | null;
   /** Planirane minute treninga snage tjedno; ako nisu poznate, procjenjuje se iz days_per_week. */
   weekly_strength_minutes?: number;
   /** Odrađeni cardio unosi u promatranom razdoblju (za preciznu procjenu potrošnje po MET-u). */
@@ -85,6 +91,30 @@ const NEAT_MULTIPLIER: Record<DailyActivityLevel, number> = {
   umjereno: 1.35,
   aktivan: 1.55,
 };
+
+/**
+ * Bazni množitelj kad se NEAT računa iz STVARNIH koraka (Health Connect, vidi avg_daily_steps)
+ * umjesto ručne 3-stupanjske procjene iznad. Pokriva termički efekt hrane (TEF, ~10% unosa —
+ * Westerterp 2004) i minimalnu aktivnost koju brojač koraka ne hvata (stajanje, fidgeting) — sâmo
+ * hodanje se više ne procjenjuje grubo kroz ovaj množitelj, nego se računa odvojeno i precizno
+ * ispod (stepsKcalPerDay) iz stvarnog broja koraka.
+ */
+const STEPS_BASE_MULTIPLIER = 1.1;
+
+/**
+ * kcal po koraku po kg tjelesne mase. Izvedeno istim MET pristupom kao CARDIO_MET iznad: normalno
+ * hodanje ≈ 3.0 MET (Ainsworth i sur., Compendium of Physical Activities), uz referentnu kadencu
+ * umjerenog hodanja ≈ 100 koraka/min (ACSM/CDC prag za "umjereni" intenzitet hoda) →
+ * kcal/min = 3.0 * 3.5 * kg / 200, pa kcal/korak = (kcal/min) / 100 ≈ 0.000525 * kg.
+ * Zaokruženo na 0.0005 kcal/kg po koraku — unutar raspona koji navodi i pedometrijska literatura
+ * (Tudor-Locke & Bassett 2004: ~0.04-0.05 kcal/kg po 100 koraka).
+ */
+const STEP_KCAL_PER_KG = 0.0005;
+
+/** Dodatna potrošnja (kcal/dan) od stvarno prohodanih koraka — vidi STEP_KCAL_PER_KG. */
+function stepsKcalPerDay(avgDailySteps: number, weight_kg: number): number {
+  return avgDailySteps * weight_kg * STEP_KCAL_PER_KG;
+}
 
 /**
  * MET (metabolički ekvivalent) vrijednosti iz Compendiuma tjelesnih aktivnosti (Ainsworth i sur.) —
@@ -187,9 +217,15 @@ const MIN_CALORIE_MULTIPLIER_OF_BMR = 1.1;
 
 export function calculateTargets(input: CalorieInput): CalorieResult {
   const bmr = calculateBmr(input);
-  const activityLevel = input.daily_activity_level ?? 'sjedeci';
   const tdee =
-    bmr * NEAT_MULTIPLIER[activityLevel] + exerciseKcalPerDay(input) + (input.metabolism_adjustment_kcal ?? 0);
+    input.avg_daily_steps != null
+      ? bmr * STEPS_BASE_MULTIPLIER +
+        stepsKcalPerDay(input.avg_daily_steps, input.weight_kg) +
+        exerciseKcalPerDay(input) +
+        (input.metabolism_adjustment_kcal ?? 0)
+      : bmr * NEAT_MULTIPLIER[input.daily_activity_level ?? 'sjedeci'] +
+        exerciseKcalPerDay(input) +
+        (input.metabolism_adjustment_kcal ?? 0);
 
   // proteinPerKgLeanMass raspon (2.3-3.1 g/kg nemasne mase) vrijedi samo za deficit (vidi
   // dokumentaciju te funkcije) — kod 'misicna_masa' (surplus) uvijek se koristi proteinPerKg po

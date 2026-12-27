@@ -37,6 +37,7 @@ import {
 import { mealAllergenViolations } from '@/lib/allergens';
 import { MissingApiKeyError } from '@/lib/ai';
 import { calculateTargets } from '@/lib/calc';
+import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
 import { isDietBreakWeek } from '@/lib/dietBreak';
 import { getDayType } from '@/lib/split';
 import { colors } from '@/lib/theme';
@@ -140,6 +141,7 @@ export default function Plan() {
     setDietBreakActive(isActive);
     if (isActive && p) {
       const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+      const avgDailySteps = await getAvgDailyStepsForCalc(db);
       const calc = calculateTargets({
         age: p.age,
         height_cm: p.height_cm,
@@ -148,6 +150,7 @@ export default function Plan() {
         goal: p.goal,
         days_per_week: p.days_per_week,
         daily_activity_level: p.daily_activity_level,
+        avg_daily_steps: avgDailySteps,
         target_weight_kg: null,
         target_date: null,
         metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,

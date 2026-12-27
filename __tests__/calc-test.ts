@@ -83,6 +83,29 @@ describe('calculateTargets', () => {
     const withBf = calculateTargets({ ...baseInput, goal: 'misicna_masa', body_fat_percent: 20 });
     expect(withBf.protein_target_g).toBe(withoutBf.protein_target_g);
   });
+
+  it('avg_daily_steps zamjenjuje daily_activity_level u TDEE-u (sjedeci vs. 10000 koraka)', () => {
+    const noExercise = { ...baseInput, weekly_strength_minutes: 0 };
+    const manual = calculateTargets({ ...noExercise, daily_activity_level: 'sjedeci' });
+    const fromSteps = calculateTargets({ ...noExercise, daily_activity_level: 'aktivan', avg_daily_steps: 10000 });
+    // avg_daily_steps nadjačava daily_activity_level bez obzira što je ovaj drugi postavljen na 'aktivan'.
+    // bmr*1.1 + 10000*80*0.0005 (= 400) - provjeri točnu formulu, ne samo da je različito od ručnog.
+    const bmr = calculateBmr(baseInput);
+    expect(fromSteps.tdee).toBe(Math.round(bmr * 1.1 + 10000 * 80 * 0.0005));
+    expect(fromSteps.tdee).not.toBe(manual.tdee);
+  });
+
+  it('avg_daily_steps null/undefined pada natrag na daily_activity_level (bez regresije)', () => {
+    const withUndefined = calculateTargets({ ...baseInput, daily_activity_level: 'umjereno' });
+    const withNull = calculateTargets({ ...baseInput, daily_activity_level: 'umjereno', avg_daily_steps: null });
+    expect(withUndefined.tdee).toBe(withNull.tdee);
+  });
+
+  it('više koraka -> veći TDEE (monotono)', () => {
+    const low = calculateTargets({ ...baseInput, avg_daily_steps: 2000 });
+    const high = calculateTargets({ ...baseInput, avg_daily_steps: 15000 });
+    expect(high.tdee).toBeGreaterThan(low.tdee);
+  });
 });
 
 describe('calculateBodyFatPercent', () => {

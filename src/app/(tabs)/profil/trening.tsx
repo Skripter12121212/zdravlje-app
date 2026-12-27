@@ -15,7 +15,7 @@ import { calculateBodyFatPercent, calculateTargets, LOCATION_LABEL } from '@/lib
 import { addDays, todayStr } from '@/lib/date';
 import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
-import { connectHealthConnectSteps, isHealthConnectAvailable } from '@/lib/stepsConnect';
+import { connectHealthConnectSteps, getAvgDailyStepsForCalc, isHealthConnectAvailable } from '@/lib/stepsConnect';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
@@ -87,6 +87,7 @@ export default function TreningPostavkeScreen() {
       const strengthMinutes = trainingMinutes.reduce((sum, m) => sum + m, 0);
       const cardioLogs = await getCardioLogsForRange(db, addDays(todayStr(), -6), todayStr());
       const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+      const avgDailySteps = await getAvgDailyStepsForCalc(db);
       const calc = calculateTargets({
         age: profile.age,
         height_cm: profile.height_cm,
@@ -95,6 +96,7 @@ export default function TreningPostavkeScreen() {
         goal: profile.goal,
         days_per_week: daysPerWeek,
         daily_activity_level: profile.daily_activity_level,
+        avg_daily_steps: avgDailySteps,
         target_weight_kg: profile.target_weight_kg,
         target_date: profile.target_date,
         weekly_strength_minutes: strengthMinutes,
@@ -340,7 +342,8 @@ export default function TreningPostavkeScreen() {
           <Text style={styles.helperText}>
             Povezivanjem čitamo broj koraka koje je tvoj telefon (npr. preko Samsung Health) već
             zabilježio u Android Health Connect — aplikacija ništa sama ne mjeri niti šalje bilo što
-            na internet, samo čita taj broj.
+            na internet, samo čita taj broj. Kad je povezano, stvarni prosjek koraka zamjenjuje
+            ručnu &bdquo;Svakodnevnu aktivnost&ldquo; u Ciljevima za precizniji izračun kalorija.
           </Text>
           {healthConnectAvailable === false && (
             <Text style={styles.errorText}>

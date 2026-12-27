@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getCardioLogsForRange, getLatestCheckIn, getProfile, getSetting, saveProfile } from '@/db/queries';
 import { calculateBodyFatPercent, calculateTargets, GOAL_LABEL } from '@/lib/calc';
 import { addDays, formatDateHr, todayStr } from '@/lib/date';
+import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
@@ -47,6 +48,7 @@ export default function CiljeviScreen() {
   const [targetDate, setTargetDate] = useState('');
   const [ifThenPlan, setIfThenPlan] = useState('');
   const [saved, setSaved] = useState(false);
+  const [avgDailySteps, setAvgDailySteps] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const p = await getProfile(db);
@@ -61,6 +63,7 @@ export default function CiljeviScreen() {
     setLatestCheckIn(await getLatestCheckIn(db));
     const minutesRaw = await getSetting(db, 'training_minutes_per_weekday');
     setTrainingMinutes(minutesRaw ? JSON.parse(minutesRaw) : DEFAULT_TRAINING_MINUTES);
+    setAvgDailySteps(await getAvgDailyStepsForCalc(db));
   }, [db]);
 
   useFocusEffect(
@@ -84,12 +87,13 @@ export default function CiljeviScreen() {
       goal,
       days_per_week: profile.days_per_week,
       daily_activity_level: dailyActivityLevel,
+      avg_daily_steps: avgDailySteps,
       weekly_strength_minutes: trainingMinutes.reduce((sum, m) => sum + m, 0),
       target_weight_kg: hasTarget ? parsedTargetWeight : null,
       target_date: hasTarget ? targetDate : null,
       body_fat_percent: latestBodyFatPercent(profile, latestCheckIn),
     });
-  }, [profile, goal, dailyActivityLevel, trainingMinutes, hasTarget, parsedTargetWeight, targetDate, targetValid, latestCheckIn]);
+  }, [profile, goal, dailyActivityLevel, avgDailySteps, trainingMinutes, hasTarget, parsedTargetWeight, targetDate, targetValid, latestCheckIn]);
 
   async function handleSave() {
     if (!profile || !targetValid || !preview) return;
@@ -103,6 +107,7 @@ export default function CiljeviScreen() {
       goal,
       days_per_week: profile.days_per_week,
       daily_activity_level: dailyActivityLevel,
+      avg_daily_steps: avgDailySteps,
       weekly_strength_minutes: trainingMinutes.reduce((sum, m) => sum + m, 0),
       weekly_cardio_sessions: cardioLogs.map((c) => ({ type: c.type, duration_minutes: c.duration_minutes })),
       metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
@@ -152,12 +157,13 @@ export default function CiljeviScreen() {
           <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
             Svakodnevna aktivnost (izvan treninga, npr. posao)
           </Text>
-          <View style={styles.segmented}>
+          <View style={[styles.segmented, avgDailySteps !== null && styles.segmentedDisabled]}>
             {DAILY_ACTIVITY_OPTIONS.map((opt) => (
               <TouchableOpacity
                 key={opt}
                 style={[styles.segment, dailyActivityLevel === opt && styles.segmentActive]}
                 onPress={() => setDailyActivityLevel(opt)}
+                disabled={avgDailySteps !== null}
               >
                 <Text style={[styles.segmentText, dailyActivityLevel === opt && styles.segmentTextActive]}>
                   {DAILY_ACTIVITY_LABEL[opt]}
@@ -165,7 +171,15 @@ export default function CiljeviScreen() {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={styles.helperText}>Trening se računa posebno — ovo je samo za ostatak dana.</Text>
+          {avgDailySteps !== null ? (
+            <Text style={styles.helperText}>
+              Health Connect je povezan — koristimo stvarni prosjek od {avgDailySteps.toLocaleString('hr-HR')}{' '}
+              koraka/dan umjesto izbora iznad (precizniji izračun). Isključi u Profil &gt; Trening ako
+              želiš ručno birati.
+            </Text>
+          ) : (
+            <Text style={styles.helperText}>Trening se računa posebno — ovo je samo za ostatak dana.</Text>
+          )}
 
           <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Ciljna kilaža (kg) — opcionalno</Text>
           <TextInput
@@ -278,6 +292,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.card,
   },
+  segmentedDisabled: { opacity: 0.5 },
   segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   segmentText: { color: colors.textPrimary, fontSize: 13, fontWeight: '500' },
   segmentTextActive: { color: colors.dark },

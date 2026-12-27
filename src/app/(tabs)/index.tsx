@@ -70,7 +70,7 @@ import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { NutritionHeroCard } from '@/components/ui/NutritionHeroCard';
 import { QuickMetricCard } from '@/components/ui/QuickMetricCard';
-import { getTodaySteps } from '@/lib/stepsConnect';
+import { getAvgDailyStepsForCalc, getTodaySteps } from '@/lib/stepsConnect';
 import { MealPhotoCard } from '@/components/ui/MealPhotoCard';
 import { ExerciseMediaCard } from '@/components/ui/ExerciseMediaCard';
 import { colors } from '@/lib/theme';
@@ -234,6 +234,7 @@ export default function Home() {
 
       if (isDietBreakActive) {
         const metabolismAdjustmentRaw = await getSetting(db, 'metabolism_adjustment_kcal');
+        const avgDailySteps = await getAvgDailyStepsForCalc(db);
         const calc = calculateTargets({
           age: p.age,
           height_cm: p.height_cm,
@@ -242,6 +243,7 @@ export default function Home() {
           goal: p.goal,
           days_per_week: p.days_per_week,
           daily_activity_level: p.daily_activity_level,
+          avg_daily_steps: avgDailySteps,
           target_weight_kg: null,
           target_date: null,
           metabolism_adjustment_kcal: metabolismAdjustmentRaw ? Number(metabolismAdjustmentRaw) : 0,
