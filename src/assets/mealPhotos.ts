@@ -21,8 +21,6 @@ export const MEAL_PHOTOS: Record<string, ImageSourcePropType> = {
   'pile_povrce': require('../../assets/meal-photos/pile_povrce.webp'),
   'pile_riza': require('../../assets/meal-photos/pile_riza.webp'),
   'pile_tjestenina': require('../../assets/meal-photos/pile_tjestenina.webp'),
-  'proteinski_shake': require('../../assets/meal-photos/proteinski_shake.webp'),
-  'proteinski_shake2': require('../../assets/meal-photos/proteinski_shake2.webp'),
   'puretina_generic': require('../../assets/meal-photos/puretina_generic.webp'),
   'puretina_riza': require('../../assets/meal-photos/puretina_riza.webp'),
   'riba_generic': require('../../assets/meal-photos/riba_generic.webp'),
