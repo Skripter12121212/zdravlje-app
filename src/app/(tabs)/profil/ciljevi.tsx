@@ -7,6 +7,7 @@ import { getCardioLogsForRange, getLatestCheckIn, getProfile, getSetting, savePr
 import { calculateBodyFatPercent, calculateTargets, GOAL_LABEL } from '@/lib/calc';
 import { addDays, formatDateHr, todayStr } from '@/lib/date';
 import { getAvgDailyStepsForCalc } from '@/lib/stepsConnect';
+import { FutureDatePicker } from '@/components/FutureDatePicker';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
@@ -49,6 +50,7 @@ export default function CiljeviScreen() {
   const [ifThenPlan, setIfThenPlan] = useState('');
   const [saved, setSaved] = useState(false);
   const [avgDailySteps, setAvgDailySteps] = useState<number | null>(null);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const load = useCallback(async () => {
     const p = await getProfile(db);
@@ -191,18 +193,21 @@ export default function CiljeviScreen() {
             placeholderTextColor={colors.textSecondary}
           />
 
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Ciljni datum — opcionalno (GGGG-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
-            value={targetDate}
-            onChangeText={setTargetDate}
-            placeholder="npr. 2026-06-01"
-            placeholderTextColor={colors.textSecondary}
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Ciljni datum — opcionalno</Text>
+          <TouchableOpacity style={styles.input} onPress={() => setDatePickerOpen(true)}>
+            <Text style={targetDate ? styles.dateValueText : styles.dateValuePlaceholder}>
+              {targetDate ? formatDateHr(targetDate) : 'Odaberi datum'}
+            </Text>
+          </TouchableOpacity>
+          <FutureDatePicker
+            visible={datePickerOpen}
+            selectedDate={targetDate || null}
+            minDate={addDays(todayStr(), 1)}
+            onSelect={setTargetDate}
+            onClose={() => setDatePickerOpen(false)}
           />
           {hasTarget && !targetValid && (
-            <Text style={styles.errorText}>
-              Provjeri format datuma (GGGG-MM-DD) i da je u budućnosti, i da je kilaža broj veći od 0.
-            </Text>
+            <Text style={styles.errorText}>Kilaža mora biti broj veći od 0.</Text>
           )}
 
           <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
@@ -281,6 +286,8 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   multiline: { minHeight: 70, textAlignVertical: 'top' },
+  dateValueText: { color: colors.textPrimary, fontSize: 15 },
+  dateValuePlaceholder: { color: colors.textSecondary, fontSize: 15 },
   segmented: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   segment: {
     flex: 1,
