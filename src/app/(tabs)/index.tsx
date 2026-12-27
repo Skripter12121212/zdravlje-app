@@ -131,6 +131,7 @@ export default function Home() {
   const [sleepInput, setSleepInput] = useState('');
   const [sleepAvg7d, setSleepAvg7d] = useState<number | null>(null);
   const [sleepConnectEnabled, setSleepConnectEnabled] = useState(false);
+  const [editingAutoSleep, setEditingAutoSleep] = useState(false);
   const [hiitTimerOpen, setHiitTimerOpen] = useState(false);
   const [dietBreakPromptVisible, setDietBreakPromptVisible] = useState(false);
   const [dietBreakActive, setDietBreakActive] = useState(false);
@@ -205,6 +206,7 @@ export default function Home() {
     }
 
     setSleepConnectEnabled(sleepConnectEnabledRaw === '1');
+    setEditingAutoSleep(false);
     let [sleepToday, sleepAvg] = await Promise.all([
       getSleepForDate(db, date),
       getSleepAverageForRange(db, addDays(date, -6), date),
@@ -377,6 +379,7 @@ export default function Home() {
     setSleepHours(hours);
     const avg = await getSleepAverageForRange(db, addDays(date, -6), date);
     setSleepAvg7d(avg);
+    setEditingAutoSleep(false);
   }
 
   async function handleScanCreatine() {
@@ -617,18 +620,44 @@ export default function Home() {
 
         <Card>
           <CardHeader icon="moon" title="San" />
-          {isToday && sleepConnectEnabled ? (
+          {isToday && sleepConnectEnabled && !editingAutoSleep ? (
             <>
               <Text style={styles.cardValue}>{sleepHours !== null ? `${sleepHours} h` : '—'}</Text>
               <Text style={styles.emptyText}>
                 Iz Health Connecta.{' '}
+                <Text
+                  style={styles.linkText}
+                  onPress={() => {
+                    setSleepInput(sleepHours !== null ? String(sleepHours) : '');
+                    setEditingAutoSleep(true);
+                  }}
+                >
+                  Uredi
+                </Text>
                 {!sleepHours && (
-                  <Text style={styles.linkText} onPress={() => router.push('/profil/trening')}>
-                    Zašto 0?
-                  </Text>
+                  <>
+                    {' · '}
+                    <Text style={styles.linkText} onPress={() => router.push('/profil/trening')}>
+                      Zašto 0?
+                    </Text>
+                  </>
                 )}
               </Text>
             </>
+          ) : isToday && sleepConnectEnabled ? (
+            <View style={styles.cardioAddRow}>
+              <TextInput
+                importantForAutofill="no"
+                style={styles.cardioInput}
+                placeholder="Sati"
+                keyboardType="decimal-pad"
+                value={sleepInput}
+                onChangeText={setSleepInput}
+              />
+              <TouchableOpacity style={styles.waterBtn} onPress={handleSaveSleep}>
+                <Text style={styles.waterBtnText}>Spremi</Text>
+              </TouchableOpacity>
+            </View>
           ) : isToday ? (
             <>
               <View style={styles.cardioAddRow}>
