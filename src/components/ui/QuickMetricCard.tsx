@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts, radius, spacing } from '@/lib/theme';
 
 /** Kompaktna kartica za sekundarne dnevne metrike (voda/san/kreatin) u redu od tri. */
@@ -18,9 +19,9 @@ export function QuickMetricCard({
 }) {
   return (
     <View style={styles.card}>
-      <View style={styles.iconBadge}>
-        <Ionicons name={icon} size={16} color={colors.primary} />
-      </View>
+      <LinearGradient colors={['#E8C988', colors.primary]} style={styles.iconBadge}>
+        <Ionicons name={icon} size={17} color={colors.dark} />
+      </LinearGradient>
       <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
@@ -48,7 +49,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: radius.md,
-    backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,

@@ -67,7 +67,7 @@ export default function OsobniPodaciScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior="height">
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
-          <CardHeader icon="person-outline" title="Osobni podaci" />
+          <CardHeader icon="person" title="Osobni podaci" />
 
           <Text style={styles.fieldLabel}>Dob (godine)</Text>
           <TextInput

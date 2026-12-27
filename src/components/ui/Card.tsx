@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radius, spacing } from '@/lib/theme';
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  return (
+    <LinearGradient colors={[colors.cardElevated, colors.card]} style={[styles.card, style]}>
+      {children}
+    </LinearGradient>
+  );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.cardElevated,
     borderRadius: radius.xl + 4,
     padding: spacing.xl,
     gap: spacing.md,

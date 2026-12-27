@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts, radius, spacing } from '@/lib/theme';
 
 /** Jedinstven izgled za prazna stanja (umjesto samog teksta) — ikona + poruka + opcionalna akcija. */
@@ -16,9 +17,9 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.wrap}>
-      <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={24} color={colors.primary} />
-      </View>
+      <LinearGradient colors={['#E8C988', colors.primary]} style={styles.iconCircle}>
+        <Ionicons name={icon} size={24} color={colors.dark} />
+      </LinearGradient>
       <Text style={styles.text}>{text}</Text>
       {ctaLabel && onPressCta && (
         <TouchableOpacity style={styles.cta} onPress={onPressCta}>
@@ -35,7 +36,6 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

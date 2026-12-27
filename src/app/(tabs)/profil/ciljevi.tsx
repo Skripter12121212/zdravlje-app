@@ -141,7 +141,7 @@ export default function CiljeviScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior="height">
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
-          <CardHeader icon="flag-outline" title="Cilj" />
+          <CardHeader icon="flag" title="Cilj" />
           <View style={styles.segmented}>
             {GOAL_OPTIONS.map((opt) => (
               <TouchableOpacity
@@ -236,7 +236,7 @@ export default function CiljeviScreen() {
         </Card>
 
         <Card>
-          <CardHeader icon="restaurant-outline" title="Dnevni ciljevi (izračunato)" />
+          <CardHeader icon="restaurant" title="Dnevni ciljevi (izračunato)" />
           <Row label="Kalorije" value={`${(preview ?? profile).calorie_target} kcal`} />
           <Row label="Proteini" value={`${(preview ?? profile).protein_target_g} g`} />
           <Row label="Masti (minimum)" value={`${(preview ?? profile).fat_target_g} g`} />

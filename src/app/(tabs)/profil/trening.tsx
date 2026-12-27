@@ -223,7 +223,7 @@ export default function TreningPostavkeScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior="height">
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
-          <CardHeader icon="barbell-outline" title="Postavke treninga" />
+          <CardHeader icon="barbell" title="Postavke treninga" />
           <Text style={styles.helperText}>
             Koliko vremena odvojiš za trening tjedno utječe i na dnevni cilj kalorija ispod - što
             više i duže treniraš, to se cilj automatski malo povećava kad spremiš promjene.
@@ -366,7 +366,7 @@ export default function TreningPostavkeScreen() {
         </Card>
 
         <Card>
-          <CardHeader icon="walk-outline" title="Health Connect (koraci)" />
+          <CardHeader icon="walk" title="Health Connect (koraci)" />
           <Text style={styles.helperText}>
             Povezivanjem čitamo broj koraka koje je tvoj telefon (npr. preko Samsung Health) već
             zabilježio u Android Health Connect — aplikacija ništa sama ne mjeri niti šalje bilo što
@@ -417,7 +417,7 @@ export default function TreningPostavkeScreen() {
         </Card>
 
         <Card>
-          <CardHeader icon="moon-outline" title="Health Connect (spavanje)" />
+          <CardHeader icon="moon" title="Health Connect (spavanje)" />
           <Text style={styles.helperText}>
             Povezivanjem čitamo trajanje sna koje je tvoj telefon ili sat (npr. preko Samsung Health)
             već zabilježio u Android Health Connect — ništa se dodatno ne mjeri niti šalje na

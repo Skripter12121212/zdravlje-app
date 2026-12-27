@@ -9,31 +9,31 @@ export default function PostavkeMenuScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <SettingsRow
-          icon="person-outline"
+          icon="person"
           title="Osobni podaci"
           subtitle="Dob, visina, kilaža, spol, lokacija"
           onPress={() => router.push('/profil/osobni-podaci')}
         />
         <SettingsRow
-          icon="flag-outline"
+          icon="flag"
           title="Ciljevi"
           subtitle="Kalorije, proteini, ciljna kilaža i rok"
           onPress={() => router.push('/profil/ciljevi')}
         />
         <SettingsRow
-          icon="barbell-outline"
+          icon="barbell"
           title="Trening"
           subtitle="Fokus, raspored, dostupna oprema"
           onPress={() => router.push('/profil/trening')}
         />
         <SettingsRow
-          icon="restaurant-outline"
+          icon="restaurant"
           title="Prehrana"
           subtitle="AI prepoznavanje, alergije, kreatin"
           onPress={() => router.push('/profil/prehrana')}
         />
         <SettingsRow
-          icon="archive-outline"
+          icon="archive"
           title="Izvoz podataka"
           subtitle="Rezervna kopija baze i fotografija (ZIP)"
           onPress={() => router.push('/profil/backup')}

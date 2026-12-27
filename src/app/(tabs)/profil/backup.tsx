@@ -22,7 +22,7 @@ export default function BackupScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.container}>
         <Card>
-          <CardHeader icon="archive-outline" title="Izvezi sve podatke" />
+          <CardHeader icon="archive" title="Izvezi sve podatke" />
           <Text style={styles.helperText}>
             Svi tvoji podaci (profil, obroci, treninzi, planovi, check-inovi) i sve fotografije
             (fotografije kategorija obroka/vježbi i tjedne fotografije napretka tijela) žive

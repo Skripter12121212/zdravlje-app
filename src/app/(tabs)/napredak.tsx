@@ -324,7 +324,7 @@ export default function Napredak() {
                   <Image source={{ uri: previous.photo_front }} style={styles.comparePhoto} />
                 ) : (
                   <LinearGradient colors={[colors.cardElevated, '#0B0B0D']} style={[styles.comparePhoto, styles.noPhoto]}>
-                    <Ionicons name="body-outline" size={28} color={colors.primary} />
+                    <Ionicons name="body" size={28} color={colors.primary} />
                   </LinearGradient>
                 )}
               </View>
@@ -334,7 +334,7 @@ export default function Napredak() {
                   <Image source={{ uri: latest.photo_front }} style={styles.comparePhoto} />
                 ) : (
                   <LinearGradient colors={[colors.cardElevated, '#0B0B0D']} style={[styles.comparePhoto, styles.noPhoto]}>
-                    <Ionicons name="body-outline" size={28} color={colors.primary} />
+                    <Ionicons name="body" size={28} color={colors.primary} />
                   </LinearGradient>
                 )}
               </View>
@@ -366,7 +366,7 @@ export default function Napredak() {
           <Text style={styles.cardTitle}>Povijest</Text>
           {checkIns.length === 0 && (
             <EmptyState
-              icon="body-outline"
+              icon="body"
               text="Još nema unesenih check-inova."
               ctaLabel="+ Novi tjedni check-in"
               onPressCta={() => setModalOpen(true)}

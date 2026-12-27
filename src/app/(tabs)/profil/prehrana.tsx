@@ -95,7 +95,7 @@ export default function PrehranaPostavkeScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior="height">
       <ScrollView contentContainerStyle={styles.container}>
         <Card>
-          <CardHeader icon="warning-outline" title="Alergije" />
+          <CardHeader icon="warning" title="Alergije" />
           <Text style={styles.helperText}>
             Ovo je tvrda, sigurnosna zabrana — AI plan obroka se nakon generiranja kodno provjerava
             protiv odabranih alergena (uključujući sinonime i prerađevine, npr. &bdquo;mliječni
@@ -126,7 +126,7 @@ export default function PrehranaPostavkeScreen() {
         </Card>
 
         <Card>
-          <CardHeader icon="sparkles-outline" title="AI i preference" />
+          <CardHeader icon="sparkles" title="AI i preference" />
           <Text style={styles.fieldLabel}>Gemini API ključ</Text>
           <TextInput
             importantForAutofill="no"
@@ -222,7 +222,7 @@ export default function PrehranaPostavkeScreen() {
         </Card>
 
         <Card>
-          <CardHeader icon="flask-outline" title="Postavke kreatina" />
+          <CardHeader icon="flask" title="Postavke kreatina" />
           <Text style={styles.helperText}>
             Kreatin je opcionalan. Kad ga uključiš, na Početnoj dobivaš preporučenu dozu, praćenje
             od kada ga koristiš, satne podsjetnike za uzimanje (od 12h) i malo povećan cilj vode.

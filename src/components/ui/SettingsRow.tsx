@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts, radius, spacing } from '@/lib/theme';
 
 export function SettingsRow({
@@ -14,10 +15,10 @@ export function SettingsRow({
   onPress: () => void;
 }) {
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress}>
-      <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
-      </View>
+    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.75}>
+      <LinearGradient colors={['#E8C988', colors.primary]} style={styles.iconCircle}>
+        <Ionicons name={icon} size={20} color={colors.dark} />
+      </LinearGradient>
       <View style={styles.textBox}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
@@ -42,7 +43,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.md,
-    backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
