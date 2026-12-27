@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { calculateTargets, GOAL_LABEL, LOCATION_LABEL, SEX_LABEL } from '@/lib/calc';
+import { addDays, formatDateHr, todayStr } from '@/lib/date';
 import { DAILY_ACTIVITY_LABEL, DAILY_ACTIVITY_LEVELS, type DailyActivityLevel, type Goal, type Location, type Profile, type Sex } from '@/lib/types';
 import { colors } from '@/lib/theme';
+import { FutureDatePicker } from '@/components/FutureDatePicker';
 
 type FormValues = Omit<Profile, 'id' | 'created_at' | 'updated_at'>;
 
@@ -33,6 +35,7 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
   );
   const [targetDate, setTargetDate] = useState(initial?.target_date ?? '');
   const [ifThenPlan, setIfThenPlan] = useState(initial?.if_then_plan ?? '');
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const parsedAge = parseInt(age, 10);
   const parsedHeight = parseFloat(height);
@@ -185,18 +188,21 @@ export function ProfileForm({ initial, submitLabel, onSubmit }: Props) {
         />
       </Field>
 
-      <Field label="Ciljni datum — opcionalno (GGGG-MM-DD)">
-        <TextInput
-          importantForAutofill="no"
-          style={styles.input}
-          value={targetDate}
-          onChangeText={setTargetDate}
-          placeholder="npr. 2026-06-01"
+      <Field label="Ciljni datum — opcionalno">
+        <TouchableOpacity style={styles.input} onPress={() => setDatePickerOpen(true)}>
+          <Text style={targetDate ? styles.dateValueText : styles.dateValuePlaceholder}>
+            {targetDate ? formatDateHr(targetDate) : 'Odaberi datum'}
+          </Text>
+        </TouchableOpacity>
+        <FutureDatePicker
+          visible={datePickerOpen}
+          selectedDate={targetDate || null}
+          minDate={addDays(todayStr(), 1)}
+          onSelect={setTargetDate}
+          onClose={() => setDatePickerOpen(false)}
         />
         {hasTarget && !targetValid && (
-          <Text style={styles.errorText}>
-            Provjeri format datuma (GGGG-MM-DD) i da je u budućnosti, i da je kilaža broj veći od 0.
-          </Text>
+          <Text style={styles.errorText}>Kilaža mora biti broj veći od 0.</Text>
         )}
       </Field>
 
@@ -306,6 +312,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   multiline: { minHeight: 70, textAlignVertical: 'top' },
+  dateValueText: { color: colors.textPrimary, fontSize: 16 },
+  dateValuePlaceholder: { color: colors.textMuted, fontSize: 16 },
   segmented: { flexDirection: 'row', gap: 8 },
   segment: {
     flex: 1,
@@ -329,7 +337,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepperBtnText: { color: colors.dark, fontSize: 20, fontWeight: '700' },
-  stepperValue: { fontSize: 18, fontWeight: '600', minWidth: 24, textAlign: 'center' },
+  stepperValue: {
+    fontSize: 18,
+    fontWeight: '600',
+    minWidth: 24,
+    textAlign: 'center',
+    color: colors.textPrimary,
+  },
   previewBox: {
     backgroundColor: colors.primaryTint,
     borderRadius: 12,
