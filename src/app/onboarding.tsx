@@ -6,13 +6,15 @@ import { saveProfile, setSetting } from '@/db/queries';
 import { ProfileForm } from '@/components/ProfileForm';
 import { ensureNotificationsReady } from '@/lib/notifications';
 import { connectHealthConnectSteps, isHealthConnectAvailable } from '@/lib/stepsConnect';
+import { connectHealthConnectSleep } from '@/lib/sleepConnect';
 import { colors } from '@/lib/theme';
 
 /**
- * Traži obje "skrivene" dozvole (obavijesti, Health Connect koraci) odmah nakon onboardinga, dok je
- * korisnik tek krenuo koristiti app — inače bi ostale skrivene iza postavki koje mnogi nikad ne
- * posjete (podsjetnici za kreatin, Profil > Trening), pa se dozvole nikad ne bi ni zatražile.
- * Neuspjeh bilo koje (odbijena dozvola, Health Connect nedostupan na uređaju) ne prekida onboarding.
+ * Traži sve "skrivene" dozvole (obavijesti, Health Connect koraci i spavanje) odmah nakon
+ * onboardinga, dok je korisnik tek krenuo koristiti app — inače bi ostale skrivene iza postavki
+ * koje mnogi nikad ne posjete (podsjetnici za kreatin, Profil > Trening), pa se dozvole nikad ne bi
+ * ni zatražile. Neuspjeh bilo koje (odbijena dozvola, Health Connect nedostupan na uređaju) ne
+ * prekida onboarding.
  */
 async function requestInitialPermissions(db: SQLiteDatabase): Promise<void> {
   try {
@@ -22,8 +24,10 @@ async function requestInitialPermissions(db: SQLiteDatabase): Promise<void> {
   }
   try {
     if (await isHealthConnectAvailable()) {
-      const granted = await connectHealthConnectSteps();
-      if (granted) await setSetting(db, 'health_connect_enabled', '1');
+      const stepsGranted = await connectHealthConnectSteps();
+      if (stepsGranted) await setSetting(db, 'health_connect_enabled', '1');
+      const sleepGranted = await connectHealthConnectSleep();
+      if (sleepGranted) await setSetting(db, 'health_connect_sleep_enabled', '1');
     }
   } catch {
     // Health Connect nije dostupan na ovom uređaju ili je dozvola odbijena - nastavi bez obzira.
