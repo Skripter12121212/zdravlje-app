@@ -65,11 +65,10 @@ import {
   getExercisesForDayType,
   getTargetSets,
 } from '@/lib/split';
-import { ProgressBar } from '@/components/ProgressBar';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { NutritionHeroCard } from '@/components/ui/NutritionHeroCard';
-import { QuickMetricCard } from '@/components/ui/QuickMetricCard';
+import { VitalsGrid, type VitalsCell } from '@/components/ui/VitalsGrid';
 import { getAvgDailyStepsForCalc, getTodaySteps } from '@/lib/stepsConnect';
 import { getLastNightSleepMinutes } from '@/lib/sleepConnect';
 import { MealPhotoCard } from '@/components/ui/MealPhotoCard';
@@ -442,6 +441,48 @@ export default function Home() {
 
   const extras = meals.filter((m) => m.type === 'uzina');
 
+  const cardioGoal = cardioGoalMinutes(profile.goal);
+  const cardioProgress = cardioGoal > 0 ? weekCardioMinutes / cardioGoal : 0;
+  const stepsValue =
+    date === todayStr() && healthConnectEnabled && steps !== null ? steps.toLocaleString('hr-HR') : '—';
+  const vitalsCells: [VitalsCell, VitalsCell, VitalsCell, VitalsCell] = [
+    {
+      icon: 'water',
+      label: 'Voda',
+      value: `${water} ml`,
+      valueColor: waterGoal > 0 ? progressStatusColor(water / waterGoal) : undefined,
+      meta: `cilj ${waterGoal} ml`,
+    },
+    {
+      icon: 'walk',
+      label: 'Koraci',
+      value: stepsValue,
+      meta:
+        date === todayStr() && !healthConnectEnabled
+          ? 'Poveži Health Connect'
+          : date === todayStr() && healthConnectEnabled && !steps
+            ? 'Zašto 0?'
+            : 'danas',
+      onPressMeta:
+        date === todayStr() && (!healthConnectEnabled || !steps)
+          ? () => router.push('/profil/trening')
+          : undefined,
+    },
+    {
+      icon: 'moon',
+      label: 'San',
+      value: sleepHours !== null ? `${sleepHours} h` : '—',
+      meta: sleepAvg7d !== null ? `prosjek ${sleepAvg7d.toFixed(1)} h` : undefined,
+    },
+    {
+      icon: 'bicycle',
+      label: 'Cardio',
+      value: `${weekCardioMinutes} / ${cardioGoal} min`,
+      progress: cardioProgress,
+      progressColor: progressStatusColor(cardioProgress),
+    },
+  ];
+
   const dayType = getDayType(profile.days_per_week, date);
   const equipmentFilter =
     profile.location === 'teretana' || homeEquipment.length === 0 ? null : homeEquipment;
@@ -525,44 +566,15 @@ export default function Home() {
           </View>
         )}
 
-        <View style={styles.quickMetricRow}>
-          <QuickMetricCard
-            icon="water"
-            value={`${water} ml`}
-            valueColor={waterGoal > 0 ? progressStatusColor(water / waterGoal) : undefined}
-            meta={`/ ${waterGoal} ml`}
-            ctaLabel={`+ ${WATER_STEP} ml`}
-            onPressCta={handleAddWater}
-          />
-          {date === todayStr() &&
-            (!healthConnectEnabled ? (
-              <QuickMetricCard
-                icon="walk"
-                value="—"
-                meta="koraka danas"
-                ctaLabel="Poveži"
-                onPressCta={() => router.push('/profil/trening')}
-              />
-            ) : (
-              <QuickMetricCard
-                icon="walk"
-                value={steps !== null ? steps.toLocaleString('hr-HR') : '—'}
-                meta="koraka danas"
-                ctaLabel={!steps ? 'Zašto 0?' : undefined}
-                onPressCta={!steps ? () => router.push('/profil/trening') : undefined}
-              />
-            ))}
-        </View>
+        <VitalsGrid cells={vitalsCells} />
+
+        <TouchableOpacity style={styles.waterQuickBtn} onPress={handleAddWater}>
+          <Ionicons name="water" size={14} color={colors.primary} />
+          <Text style={styles.waterQuickBtnText}>+ {WATER_STEP} ml vode</Text>
+        </TouchableOpacity>
 
         <Card>
-          <CardHeader icon="bicycle" title="Cardio (zadnjih 7 dana)" />
-          <Text style={styles.cardValue}>
-            {weekCardioMinutes} / {cardioGoalMinutes(profile.goal)} min
-          </Text>
-          <ProgressBar
-            progress={weekCardioMinutes / cardioGoalMinutes(profile.goal)}
-            color={progressStatusColor(weekCardioMinutes / cardioGoalMinutes(profile.goal))}
-          />
+          <CardHeader icon="bicycle" title="Zabilježi cardio" />
 
           {cardioEntries.map((c) => (
             <View key={c.id} style={styles.listRow}>
@@ -622,10 +634,9 @@ export default function Home() {
         </Card>
 
         <Card>
-          <CardHeader icon="moon" title="San" />
+          <CardHeader icon="moon" title="San — detalji" />
           {isToday && sleepConnectEnabled && !editingAutoSleep ? (
             <>
-              <Text style={styles.cardValue}>{sleepHours !== null ? `${sleepHours} h` : '—'}</Text>
               <Text style={styles.emptyText}>
                 Iz Health Connecta.{' '}
                 <Text
@@ -680,9 +691,7 @@ export default function Home() {
                 <Text style={styles.linkText}>Poveži Health Connect</Text> da se popunjava samo.
               </Text>
             </>
-          ) : (
-            <Text style={styles.cardValue}>{sleepHours !== null ? `${sleepHours} h` : '—'}</Text>
-          )}
+          ) : null}
           {sleepAvg7d !== null && (
             <Text style={styles.emptyText}>Prosjek zadnjih 7 dana: {sleepAvg7d.toFixed(1)} h</Text>
           )}
@@ -913,7 +922,17 @@ const styles = StyleSheet.create({
   todayBtnText: { fontFamily: fonts.semibold, color: colors.primary, fontSize: 12 },
   container: { padding: spacing.xl, paddingTop: spacing.md, gap: spacing.xxl },
   cardValue: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.textPrimary },
-  quickMetricRow: { flexDirection: 'row', gap: spacing.sm + 2 },
+  waterQuickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primaryTint,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.sm,
+  },
+  waterQuickBtnText: { fontFamily: fonts.semibold, color: colors.primary, fontSize: 13 },
   waterBtn: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primaryTint,
