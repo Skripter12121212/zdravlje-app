@@ -38,6 +38,28 @@ export function progressStatusColor(progress: number, { overIsBad = false }: { o
   return colors.warning;
 }
 
+/**
+ * Posvijetli (percent > 0) ili potamni (percent < 0) hex boju za postotak u [-1, 1].
+ * Koristi se za gradijent duž prstena napretka (umjesto ravne jedne boje).
+ */
+export function shadeColor(hex: string, percent: number): string {
+  const num = parseInt(hex.replace('#', ''), 16);
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  let r = (num >> 16) & 0xff;
+  let g = (num >> 8) & 0xff;
+  let b = num & 0xff;
+  if (percent >= 0) {
+    r = clamp(r + (255 - r) * percent);
+    g = clamp(g + (255 - g) * percent);
+    b = clamp(b + (255 - b) * percent);
+  } else {
+    r = clamp(r * (1 + percent));
+    g = clamp(g * (1 + percent));
+    b = clamp(b * (1 + percent));
+  }
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Inter — ista obitelj fontova kao u dizajn-konceptu. Učitava se preko @expo-google-fonts/inter. */
 export const fonts = {
   regular: 'Inter_400Regular',

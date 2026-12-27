@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
-import { colors } from '@/lib/theme';
+import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { colors, shadeColor } from '@/lib/theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -24,6 +24,7 @@ export function CircularProgress({
   const pct = Math.max(0, Math.min(1, progress));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
+  const gradientId = `ring-grad-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   const [animatedPct] = useState(() => new Animated.Value(0));
 
@@ -40,9 +41,21 @@ export function CircularProgress({
     outputRange: [circumference, 0],
   });
 
+  const lightColor = shadeColor(color, 0.4);
+  const darkColor = shadeColor(color, -0.3);
+  const endAngleRad = ((-90 + pct * 360) * Math.PI) / 180;
+  const handleX = size / 2 + radius * Math.cos(endAngleRad);
+  const handleY = size / 2 + radius * Math.sin(endAngleRad);
+
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
       <Svg width={size} height={size}>
+        <Defs>
+          <LinearGradient id={gradientId} x1="20%" y1="0%" x2="80%" y2="100%">
+            <Stop offset="0%" stopColor={lightColor} />
+            <Stop offset="100%" stopColor={darkColor} />
+          </LinearGradient>
+        </Defs>
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -55,7 +68,7 @@ export function CircularProgress({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
+          stroke={`url(#${gradientId})`}
           strokeWidth={strokeWidth}
           fill="none"
           strokeLinecap="round"
@@ -64,6 +77,12 @@ export function CircularProgress({
           rotation={-90}
           origin={`${size / 2}, ${size / 2}`}
         />
+        {pct > 0.015 && (
+          <>
+            <Circle cx={handleX} cy={handleY} r={strokeWidth * 0.62} fill={lightColor} opacity={0.3} />
+            <Circle cx={handleX} cy={handleY} r={strokeWidth * 0.34} fill={lightColor} />
+          </>
+        )}
       </Svg>
       <View style={styles.center}>{children}</View>
     </View>
