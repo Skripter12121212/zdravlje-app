@@ -542,8 +542,8 @@ export default function Home() {
                 icon="walk"
                 value={steps !== null ? steps.toLocaleString('hr-HR') : '—'}
                 meta="koraka danas"
-                ctaLabel={steps === 0 ? 'Zašto 0?' : undefined}
-                onPressCta={steps === 0 ? () => router.push('/profil/trening') : undefined}
+                ctaLabel={!steps ? 'Zašto 0?' : undefined}
+                onPressCta={!steps ? () => router.push('/profil/trening') : undefined}
               />
             ))}
         </View>
