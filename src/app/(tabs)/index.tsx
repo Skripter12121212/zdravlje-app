@@ -119,6 +119,7 @@ export default function Home() {
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
   const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
   const [steps, setSteps] = useState<number | null>(null);
+  const [healthConnectEnabled, setHealthConnectEnabled] = useState(false);
   const [cardioEntries, setCardioEntries] = useState<CardioLog[]>([]);
   const [weekCardioMinutes, setWeekCardioMinutes] = useState(0);
   const [cardioDuration, setCardioDuration] = useState('');
@@ -192,6 +193,7 @@ export default function Home() {
     setWeekCardioMinutes(cardioWeekMinutes);
     setCategoryPhotos(await getCategoryPhotos(db));
 
+    setHealthConnectEnabled(healthConnectEnabledRaw === '1');
     if (date === todayStr() && healthConnectEnabledRaw === '1') {
       setSteps(await getTodaySteps());
     } else {
@@ -512,9 +514,24 @@ export default function Home() {
             ctaLabel={`+ ${WATER_STEP} ml`}
             onPressCta={handleAddWater}
           />
-          {steps !== null && (
-            <QuickMetricCard icon="walk" value={`${steps.toLocaleString('hr-HR')}`} meta="koraka danas" />
-          )}
+          {date === todayStr() &&
+            (!healthConnectEnabled ? (
+              <QuickMetricCard
+                icon="walk"
+                value="—"
+                meta="koraka danas"
+                ctaLabel="Poveži"
+                onPressCta={() => router.push('/profil/trening')}
+              />
+            ) : (
+              <QuickMetricCard
+                icon="walk"
+                value={steps !== null ? steps.toLocaleString('hr-HR') : '—'}
+                meta="koraka danas"
+                ctaLabel={steps === 0 ? 'Zašto 0?' : undefined}
+                onPressCta={steps === 0 ? () => router.push('/profil/trening') : undefined}
+              />
+            ))}
         </View>
 
         <Card>

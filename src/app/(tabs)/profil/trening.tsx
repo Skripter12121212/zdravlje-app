@@ -354,12 +354,24 @@ export default function TreningPostavkeScreen() {
           {healthConnectAvailable !== false && (
             <>
               {healthConnectEnabled ? (
-                <TouchableOpacity
-                  style={[styles.saveBtn, { marginTop: 10 }]}
-                  onPress={handleDisconnectHealthConnect}
-                >
-                  <Text style={styles.saveBtnText}>Povezano ✓ · Isključi</Text>
-                </TouchableOpacity>
+                <>
+                  <TouchableOpacity
+                    style={[styles.saveBtn, { marginTop: 10 }]}
+                    onPress={handleDisconnectHealthConnect}
+                  >
+                    <Text style={styles.saveBtnText}>Povezano ✓ · Isključi</Text>
+                  </TouchableOpacity>
+                  <View style={styles.hcNoticeBox}>
+                    <Text style={styles.hcNoticeTitle}>Pokazuje 0 koraka?</Text>
+                    <Text style={styles.hcNoticeText}>
+                      Samsung Health ne šalje korake u Health Connect automatski — to treba posebno
+                      uključiti: otvori Samsung Health → ikonica profila (gore desno) → Postavke →
+                      Health Connect, i uključi dijeljenje podataka za korake. Nakon toga prva
+                      sinkronizacija može potrajati nekoliko minuta (pomaže i da na trenutak otvoriš
+                      Samsung Health da je &bdquo;probudiš&ldquo;).
+                    </Text>
+                  </View>
+                </>
               ) : (
                 <TouchableOpacity
                   style={[styles.saveBtn, connectingHealthConnect && styles.disableBtn, { marginTop: 10 }]}
@@ -405,6 +417,16 @@ const styles = StyleSheet.create({
   saveBtnText: { color: colors.primary, fontWeight: '700' },
   disableBtn: { backgroundColor: colors.warningTint },
   errorText: { color: colors.danger, fontSize: 12, marginTop: 6, lineHeight: 16 },
+  hcNoticeBox: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: colors.warningText,
+    backgroundColor: colors.warningTint,
+    borderRadius: 10,
+    padding: 12,
+  },
+  hcNoticeTitle: { color: colors.warningText, fontWeight: '700', fontSize: 13, marginBottom: 4 },
+  hcNoticeText: { color: colors.warningText, fontSize: 12, lineHeight: 17 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderWidth: 1,
