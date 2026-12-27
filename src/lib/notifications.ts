@@ -13,7 +13,8 @@ Notifications.setNotificationHandler({
   }),
 });
 
-async function ensureNotificationsReady(): Promise<boolean> {
+/** Postavlja kanal za obavijesti i traži dozvolu ako je još nema. Sigurno pozvati više puta. */
+export async function ensureNotificationsReady(): Promise<boolean> {
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Podsjetnik za kreatin',
