@@ -1,9 +1,7 @@
 import { getSetting } from '@/db/queries';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { HOME_EQUIPMENT, type ExerciseEquipment } from '@/lib/types';
-
-const MODEL = 'gemini-3.5-flash-lite';
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+import { GEMINI_API_URL, GEMINI_TIMEOUT_MS } from '@/lib/aiConfig';
 
 export class MissingApiKeyError extends Error {
   constructor() {
@@ -25,14 +23,28 @@ export interface CreatineRecommendation {
 }
 
 async function callGemini(apiKey: string, parts: object[], schema: object): Promise<any> {
-  const response = await fetch(`${API_URL}?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
+  let response: Response;
+  try {
+    response = await fetch(`${GEMINI_API_URL}?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
+      }),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('AI zahtjev je predugo trajao (45s) — pokušaj ponovno.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
