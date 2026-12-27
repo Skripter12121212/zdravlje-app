@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getProfile } from '@/db/queries';
+import { colors } from '@/lib/theme';
 
 export default function Index() {
   const db = useSQLiteContext();
@@ -21,7 +22,7 @@ export default function Index() {
   if (!target) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2E7D5B" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -30,5 +31,5 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
 });

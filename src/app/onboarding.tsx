@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { saveProfile } from '@/db/queries';
 import { ProfileForm } from '@/components/ProfileForm';
+import { colors } from '@/lib/theme';
 
 export default function Onboarding() {
   const db = useSQLiteContext();
@@ -30,9 +31,9 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   container: { padding: 20 },
-  title: { fontSize: 26, fontWeight: '800', color: '#1C2B23', marginBottom: 6 },
-  subtitle: { fontSize: 14, color: '#4F6A5C', marginBottom: 24, lineHeight: 20 },
+  title: { fontSize: 26, fontWeight: '800', color: colors.textPrimary, marginBottom: 6 },
+  subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 24, lineHeight: 20 },
 });

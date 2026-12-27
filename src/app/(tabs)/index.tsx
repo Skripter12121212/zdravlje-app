@@ -961,7 +961,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
   },
-  dietBreakAcceptBtnText: { color: '#fff', fontWeight: '700' },
+  dietBreakAcceptBtnText: { color: colors.dark, fontWeight: '700' },
   dietBreakDismissBtn: { paddingVertical: 10, paddingHorizontal: 14 },
   dietBreakDismissBtnText: { color: colors.warningText, fontWeight: '700' },
   sleepWarning: {
