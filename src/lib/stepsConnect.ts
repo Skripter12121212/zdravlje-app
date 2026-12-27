@@ -27,6 +27,7 @@ export async function connectHealthConnectSteps(): Promise<boolean> {
 /** Broj koraka od ponoći (lokalno) do sad. `null` znači da čitanje nije uspjelo (nema dozvole, greška...). */
 export async function getTodaySteps(): Promise<number | null> {
   try {
+    await initialize();
     const now = new Date();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const result = await aggregateRecord({
@@ -51,6 +52,7 @@ export async function getTodaySteps(): Promise<number | null> {
  */
 export async function getAverageDailySteps(days = 7): Promise<number | null> {
   try {
+    await initialize();
     const now = new Date();
     const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const startMidnight = new Date(todayMidnight);
