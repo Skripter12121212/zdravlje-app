@@ -15,6 +15,7 @@ import { calculateBodyFatPercent, calculateTargets, LOCATION_LABEL } from '@/lib
 import { addDays, todayStr } from '@/lib/date';
 import { recognizeHomeEquipment } from '@/lib/ai';
 import { FOCUS_GROUP_LABEL, FOCUS_GROUPS } from '@/lib/split';
+import { connectHealthConnectSteps, isHealthConnectAvailable } from '@/lib/stepsConnect';
 import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { colors } from '@/lib/theme';
@@ -48,6 +49,10 @@ export default function TreningPostavkeScreen() {
   const [trainingSaved, setTrainingSaved] = useState(false);
   const [location, setLocation] = useState<Location>('teretana');
   const [daysPerWeek, setDaysPerWeek] = useState(3);
+  const [healthConnectEnabled, setHealthConnectEnabled] = useState(false);
+  const [healthConnectAvailable, setHealthConnectAvailable] = useState<boolean | null>(null);
+  const [connectingHealthConnect, setConnectingHealthConnect] = useState(false);
+  const [healthConnectError, setHealthConnectError] = useState('');
 
   const load = useCallback(async () => {
     const p = await getProfile(db);
@@ -63,6 +68,8 @@ export default function TreningPostavkeScreen() {
     setTrainingMinutes(minutesRaw ? JSON.parse(minutesRaw) : DEFAULT_TRAINING_MINUTES);
     const equipmentRaw = await getSetting(db, 'home_equipment');
     setHomeEquipment(equipmentRaw ? JSON.parse(equipmentRaw) : []);
+    setHealthConnectEnabled((await getSetting(db, 'health_connect_enabled')) === '1');
+    setHealthConnectAvailable(await isHealthConnectAvailable());
   }, [db]);
 
   useFocusEffect(
@@ -146,6 +153,29 @@ export default function TreningPostavkeScreen() {
     } finally {
       setRecognizingEquipment(false);
     }
+  };
+
+  const handleConnectHealthConnect = async () => {
+    setConnectingHealthConnect(true);
+    setHealthConnectError('');
+    try {
+      const granted = await connectHealthConnectSteps();
+      if (granted) {
+        await setSetting(db, 'health_connect_enabled', '1');
+        setHealthConnectEnabled(true);
+      } else {
+        setHealthConnectError('Dozvola za korake nije odobrena.');
+      }
+    } catch (e) {
+      setHealthConnectError(e instanceof Error ? e.message : 'Povezivanje nije uspjelo.');
+    } finally {
+      setConnectingHealthConnect(false);
+    }
+  };
+
+  const handleDisconnectHealthConnect = async () => {
+    await setSetting(db, 'health_connect_enabled', '0');
+    setHealthConnectEnabled(false);
   };
 
   function updateMinutesForDay(index: number, delta: number) {
@@ -303,6 +333,44 @@ export default function TreningPostavkeScreen() {
                 : 'Spremi postavke treninga'}
             </Text>
           </TouchableOpacity>
+        </Card>
+
+        <Card>
+          <CardHeader icon="walk-outline" title="Health Connect (koraci)" />
+          <Text style={styles.helperText}>
+            Povezivanjem čitamo broj koraka koje je tvoj telefon (npr. preko Samsung Health) već
+            zabilježio u Android Health Connect — aplikacija ništa sama ne mjeri niti šalje bilo što
+            na internet, samo čita taj broj.
+          </Text>
+          {healthConnectAvailable === false && (
+            <Text style={styles.errorText}>
+              Health Connect nije dostupan na ovom uređaju (treba Android 14+ ili instaliranu Health
+              Connect aplikaciju).
+            </Text>
+          )}
+          {healthConnectAvailable !== false && (
+            <>
+              {healthConnectEnabled ? (
+                <TouchableOpacity
+                  style={[styles.saveBtn, { marginTop: 10 }]}
+                  onPress={handleDisconnectHealthConnect}
+                >
+                  <Text style={styles.saveBtnText}>Povezano ✓ · Isključi</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.saveBtn, connectingHealthConnect && styles.disableBtn, { marginTop: 10 }]}
+                  onPress={handleConnectHealthConnect}
+                  disabled={connectingHealthConnect}
+                >
+                  <Text style={styles.saveBtnText}>
+                    {connectingHealthConnect ? 'Povezujem...' : 'Poveži Health Connect'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {healthConnectError ? <Text style={styles.errorText}>{healthConnectError}</Text> : null}
+            </>
+          )}
         </Card>
       </ScrollView>
       </KeyboardAvoidingView>

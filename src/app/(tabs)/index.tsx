@@ -70,6 +70,7 @@ import { Card } from '@/components/ui/Card';
 import { CardHeader } from '@/components/ui/CardHeader';
 import { NutritionHeroCard } from '@/components/ui/NutritionHeroCard';
 import { QuickMetricCard } from '@/components/ui/QuickMetricCard';
+import { getTodaySteps } from '@/lib/stepsConnect';
 import { MealPhotoCard } from '@/components/ui/MealPhotoCard';
 import { ExerciseMediaCard } from '@/components/ui/ExerciseMediaCard';
 import { colors } from '@/lib/theme';
@@ -117,6 +118,7 @@ export default function Home() {
   const [focusGroups, setFocusGroups] = useState<string[]>([]);
   const [trainingMinutes, setTrainingMinutes] = useState<number | null>(null);
   const [homeEquipment, setHomeEquipment] = useState<string[]>([]);
+  const [steps, setSteps] = useState<number | null>(null);
   const [cardioEntries, setCardioEntries] = useState<CardioLog[]>([]);
   const [weekCardioMinutes, setWeekCardioMinutes] = useState(0);
   const [cardioDuration, setCardioDuration] = useState('');
@@ -151,6 +153,7 @@ export default function Home() {
       equipmentRaw,
       cardioToday,
       cardioWeekMinutes,
+      healthConnectEnabledRaw,
     ] = await Promise.all([
       getProfile(db),
       getWaterForDate(db, date),
@@ -169,6 +172,7 @@ export default function Home() {
       getSetting(db, 'home_equipment'),
       getCardioForDate(db, date),
       getCardioMinutesForRange(db, addDays(date, -6), date),
+      getSetting(db, 'health_connect_enabled'),
     ]);
     setProfile(p);
     setWater(w);
@@ -187,6 +191,12 @@ export default function Home() {
     setCardioEntries(cardioToday);
     setWeekCardioMinutes(cardioWeekMinutes);
     setCategoryPhotos(await getCategoryPhotos(db));
+
+    if (date === todayStr() && healthConnectEnabledRaw === '1') {
+      setSteps(await getTodaySteps());
+    } else {
+      setSteps(null);
+    }
 
     const [sleepToday, sleepAvg] = await Promise.all([
       getSleepForDate(db, date),
@@ -500,6 +510,9 @@ export default function Home() {
             ctaLabel={`+ ${WATER_STEP} ml`}
             onPressCta={handleAddWater}
           />
+          {steps !== null && (
+            <QuickMetricCard icon="walk" value={`${steps.toLocaleString('hr-HR')}`} meta="koraka danas" />
+          )}
         </View>
 
         <Card>
