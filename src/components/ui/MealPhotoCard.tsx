@@ -1,6 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { CategoryPhoto } from '@/components/CategoryPhoto';
 
 /**
@@ -52,8 +52,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   main: { flex: 1, gap: 2 },
-  title: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  meta: { fontSize: 12, color: colors.textSecondary },
-  warning: { fontSize: 11, fontWeight: '700', color: colors.danger, marginTop: 2 },
-  delete: { color: colors.danger, fontSize: 12, fontWeight: '600', marginLeft: 10 },
+  title: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textPrimary },
+  meta: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
+  warning: { fontFamily: fonts.semibold, fontSize: 11, color: colors.danger, marginTop: 2 },
+  delete: { fontFamily: fonts.medium, color: colors.danger, fontSize: 12, marginLeft: 10 },
 });

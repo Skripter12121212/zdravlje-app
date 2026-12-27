@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors } from '@/lib/theme';
+import { colors, fonts, radius, spacing } from '@/lib/theme';
 import { CircularProgress } from '@/components/CircularProgress';
 
 interface MacroRing {
@@ -71,32 +71,32 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 24,
-    padding: 20,
-    gap: 16,
+    borderRadius: radius.xl + 4,
+    padding: spacing.xl,
+    gap: spacing.lg,
   },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  headerCol: { flex: 1, gap: 4 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  headerCol: { flex: 1, gap: spacing.xs },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
   sectionTitle: {
+    fontFamily: fonts.semibold,
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.textMuted,
   },
-  value: { fontSize: 28, fontWeight: '800', color: colors.textPrimary },
-  valueGoal: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-  note: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  ringPct: { fontSize: 15, fontWeight: '800', color: colors.primary },
+  value: { fontFamily: fonts.extrabold, fontSize: 30, color: colors.textPrimary },
+  valueGoal: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  note: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  ringPct: { fontFamily: fonts.extrabold, fontSize: 15, color: colors.primary },
   macroRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingTop: 14,
+    paddingTop: spacing.md + 2,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  macroCol: { alignItems: 'center', gap: 5 },
-  macroValue: { fontSize: 12, fontWeight: '800', color: colors.textPrimary },
-  macroLabel: { fontSize: 11, color: colors.textSecondary, fontWeight: '600' },
+  macroCol: { alignItems: 'center', gap: spacing.xs + 1 },
+  macroValue: { fontFamily: fonts.bold, fontSize: 12, color: colors.textPrimary },
+  macroLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textSecondary },
 });

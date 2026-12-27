@@ -22,3 +22,29 @@ export const colors = {
   danger: '#E0574C',
   dark: '#000000',
 };
+
+/** Inter — ista obitelj fontova kao u dizajn-konceptu. Učitava se preko @expo-google-fonts/inter. */
+export const fonts = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  extrabold: 'Inter_800ExtraBold',
+};
+
+/** Jedinstvena tipografska ljestvica — koristiti umjesto ručnog fontSize/fontWeight po ekranima. */
+export const typography = {
+  display: { fontFamily: fonts.extrabold, fontSize: 34, lineHeight: 40 },
+  h1: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30 },
+  h2: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24 },
+  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21 },
+  bodyMedium: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 },
+  label: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
+  caption: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
+};
+
+/** Jedinstvena ljestvica razmaka — 4px grid. */
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 36 };
+
+/** Jedinstvena ljestvica zaobljenosti rubova. */
+export const radius = { sm: 8, md: 12, lg: 16, xl: 20, pill: 999 };

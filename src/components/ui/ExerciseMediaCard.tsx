@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { CategoryPhoto } from '@/components/CategoryPhoto';
 
 /**
@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   main: { flex: 1, gap: 2 },
-  title: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  meta: { fontSize: 12, color: colors.textSecondary },
-  action: { color: colors.primary, fontSize: 12, fontWeight: '700', marginLeft: 10 },
+  title: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textPrimary },
+  meta: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
+  action: { fontFamily: fonts.semibold, color: colors.primary, fontSize: 12, marginLeft: 10 },
 });
