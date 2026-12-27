@@ -132,6 +132,7 @@ const MOVEMENT_PATTERN: Record<string, string> = {
   Sklekovi: 'horizontalni_potisak',
   'Sklekovi širokim hvatom': 'horizontalni_potisak',
   'Sklekovi s podignutim nogama': 'horizontalni_potisak',
+  'Sklekovi na koljenima': 'horizontalni_potisak',
   'Kosi potisak s klupe': 'kosi_potisak',
 
   // Ramena — potisak pretežno prednji/bočni delt, bočno podizanje izolira bočni, zaklon/guma stražnji.
@@ -144,11 +145,14 @@ const MOVEMENT_PATTERN: Record<string, string> = {
 
   // Leđa — vertikalno povlačenje (širina/lat) vs horizontalno (debljina/rombi), mrtvo dizanje poseban zgib kuka.
   Zgibovi: 'vertikalno_povlacenje',
+  'Negativni zgibovi': 'vertikalno_povlacenje',
+  'Guma-asistirani zgibovi': 'vertikalno_povlacenje',
   'Lat povlačenje na spravi': 'vertikalno_povlacenje',
   'Veslanje sa šipkom u pretklonu': 'horizontalno_povlacenje',
   'Veslanje s utegom': 'horizontalno_povlacenje',
   'Veslanje na spravi': 'horizontalno_povlacenje',
   'Guma veslanje': 'horizontalno_povlacenje',
+  'Obrnuto veslanje': 'horizontalno_povlacenje',
 
   // Triceps — overhead/rastegnuta pozicija dokazano jače raste dugu glavu od pushdown/neutralne pozicije.
   'Triceps ekstenzija': 'triceps_rastegnuto',

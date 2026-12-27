@@ -19,6 +19,8 @@ const SEED_EXERCISES: {
   { name: 'Sklekovi', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps', is_compound: 1 },
   { name: 'Sklekovi širokim hvatom', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps', is_compound: 1 },
   { name: 'Sklekovi s podignutim nogama', muscle_group: 'Prsa', min_reps: 8, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps', is_compound: 1 },
+  // Lakša progresija za one koji ne mogu ni jedan standardni sklek — vidi split.ts MOVEMENT_PATTERN.
+  { name: 'Sklekovi na koljenima', muscle_group: 'Prsa', min_reps: 10, max_reps: 20, increment_kg: 1, equipment: 'tjelesna_tezina', tracking_type: 'reps', is_compound: 1 },
 
   // --- Noge ---
   { name: 'Čučanj', muscle_group: 'Noge', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps', is_compound: 1 },
@@ -36,9 +38,15 @@ const SEED_EXERCISES: {
   { name: 'Veslanje sa šipkom u pretklonu', muscle_group: 'Leđa', min_reps: 6, max_reps: 10, increment_kg: 2.5, equipment: 'sipka', tracking_type: 'reps', is_compound: 1 },
   { name: 'Veslanje s utegom', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'bucice', tracking_type: 'reps', is_compound: 1 },
   { name: 'Zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 1, equipment: 'sipka_za_zgibove', tracking_type: 'reps', is_compound: 1 },
+  // Progresije prema punom zgibu za one koji ga još ne mogu — vidi split.ts MOVEMENT_PATTERN.
+  { name: 'Negativni zgibovi', muscle_group: 'Leđa', min_reps: 3, max_reps: 6, increment_kg: 0, equipment: 'sipka_za_zgibove', tracking_type: 'reps', is_compound: 1 },
+  { name: 'Guma-asistirani zgibovi', muscle_group: 'Leđa', min_reps: 5, max_reps: 10, increment_kg: 0, equipment: 'sipka_za_zgibove', tracking_type: 'reps', is_compound: 1 },
   { name: 'Lat povlačenje na spravi', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps', is_compound: 1 },
   { name: 'Veslanje na spravi', muscle_group: 'Leđa', min_reps: 8, max_reps: 12, increment_kg: 2.5, equipment: 'sprava', tracking_type: 'reps', is_compound: 1 },
   { name: 'Guma veslanje', muscle_group: 'Leđa', min_reps: 12, max_reps: 20, increment_kg: 0, equipment: 'guma', tracking_type: 'reps', is_compound: 1 },
+  // Bez opreme, grabi se nešto čvrsto u visini struka (stol, niska šipka) i tijelo vuče gore — isti
+  // pokretni obrazac kao veslanje, odličan dodatni korak snage prema zgibu za potpune početnike.
+  { name: 'Obrnuto veslanje', muscle_group: 'Leđa', min_reps: 8, max_reps: 15, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'reps', is_compound: 1 },
   { name: 'Superman', muscle_group: 'Leđa', min_reps: 20, max_reps: 40, increment_kg: 0, equipment: 'tjelesna_tezina', tracking_type: 'time', is_compound: 0 },
 
   // --- Ramena ---
