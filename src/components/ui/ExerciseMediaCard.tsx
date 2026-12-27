@@ -10,6 +10,7 @@ export function ExerciseMediaCard({
   name,
   meta,
   photoUri,
+  photoCategoryId,
   onPressPhoto,
   onPress,
   actionLabel,
@@ -19,6 +20,7 @@ export function ExerciseMediaCard({
   name: string;
   meta: string;
   photoUri?: string;
+  photoCategoryId?: string;
   onPressPhoto: () => void;
   onPress?: () => void;
   actionLabel?: string;
@@ -29,7 +31,15 @@ export function ExerciseMediaCard({
 
   return (
     <Wrapper style={styles.row} {...(onPress ? { onPress, activeOpacity: 0.7 } : {})}>
-      <CategoryPhoto uri={photoUri} icon="barbell" label={name} size={photoSize} onPress={onPressPhoto} />
+      <CategoryPhoto
+        uri={photoUri}
+        categoryId={photoCategoryId}
+        kind="vjezba"
+        icon="barbell"
+        label={name}
+        size={photoSize}
+        onPress={onPressPhoto}
+      />
       <View style={styles.main}>
         <Text style={styles.title}>{name}</Text>
         <Text style={styles.meta}>{meta}</Text>

@@ -2,14 +2,19 @@ import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '@/lib/theme';
+import { MEAL_PHOTOS } from '@/assets/mealPhotos';
+import { EXERCISE_PHOTOS } from '@/assets/exercisePhotos';
 
 /**
- * Fotografija po kategoriji jela/vježbe. Dok korisnik ne doda svoju fotografiju za tu kategoriju
- * (tap → birač slika iz galerije), prikazuje se elegantan gradijent s ikonom umjesto slomljene
- * slike — nikad ne pretpostavljamo da fotka postoji.
+ * Fotografija po kategoriji jela/vježbe. Ako korisnik nije dodao svoju fotografiju (tap → birač
+ * slika iz galerije), prikazuje se ugrađena profesionalna fotografija za tu kategoriju (iz
+ * MEAL_PHOTOS/EXERCISE_PHOTOS), a tek ako ni to ne postoji — gradijent s ikonom. Korisnikova
+ * fotografija uvijek ima prednost i može se bilo kad zamijeniti ugrađenu.
  */
 export function CategoryPhoto({
   uri,
+  categoryId,
+  kind,
   icon,
   label,
   size = 56,
@@ -17,6 +22,8 @@ export function CategoryPhoto({
   editable = true,
 }: {
   uri?: string;
+  categoryId?: string;
+  kind?: 'obrok' | 'vjezba';
   icon: keyof typeof Ionicons.glyphMap;
   label?: string;
   size?: number;
@@ -24,6 +31,13 @@ export function CategoryPhoto({
   editable?: boolean;
 }) {
   const radius = Math.round(size * 0.28);
+  const defaultSource =
+    categoryId && kind === 'obrok'
+      ? MEAL_PHOTOS[categoryId]
+      : categoryId && kind === 'vjezba'
+        ? EXERCISE_PHOTOS[categoryId]
+        : undefined;
+  const source = uri ? { uri } : defaultSource;
 
   return (
     <TouchableOpacity
@@ -33,8 +47,8 @@ export function CategoryPhoto({
       accessibilityLabel={label}
       style={[styles.wrap, { width: size, height: size, borderRadius: radius }]}
     >
-      {uri ? (
-        <Image source={{ uri }} style={[styles.image, { borderRadius: radius }]} />
+      {source ? (
+        <Image source={source} style={[styles.image, { borderRadius: radius }]} />
       ) : (
         <LinearGradient
           colors={[colors.cardElevated, '#0B0B0D']}

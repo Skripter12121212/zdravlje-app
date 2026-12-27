@@ -615,6 +615,7 @@ export default function Trening() {
                 item.tracking_type === 'time' ? 'sekundi' : 'ponavljanja'
               }${doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}`}
               photoUri={categoryPhotos[photoCategoryId]}
+              photoCategoryId={photoCategoryId}
               onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
               onPress={() => {
                 setSelected(item);
@@ -637,6 +638,8 @@ export default function Trening() {
                 <TouchableOpacity key={ex.id} style={styles.doneRow} onPress={() => { setSelected(ex); setShowDemo(false); }}>
                   <CategoryPhoto
                     uri={categoryPhotos[exercisePhotoCategoryId(ex.name)]}
+                    categoryId={exercisePhotoCategoryId(ex.name)}
+                    kind="vjezba"
                     icon="barbell"
                     label={ex.name}
                     size={40}
@@ -693,6 +696,8 @@ export default function Trening() {
               >
                 <CategoryPhoto
                   uri={categoryPhotos[exercisePhotoCategoryId(item.name)]}
+                  categoryId={exercisePhotoCategoryId(item.name)}
+                  kind="vjezba"
                   icon="barbell"
                   label={item.name}
                   size={40}
@@ -775,6 +780,8 @@ export default function Trening() {
               >
                 <CategoryPhoto
                   uri={categoryPhotos[exercisePhotoCategoryId(item.name)]}
+                  categoryId={exercisePhotoCategoryId(item.name)}
+                  kind="vjezba"
                   icon="barbell"
                   label={item.name}
                   size={40}

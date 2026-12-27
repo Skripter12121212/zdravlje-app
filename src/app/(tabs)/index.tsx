@@ -777,6 +777,7 @@ export default function Home() {
                         name={m.name}
                         meta={`${m.calories} kcal · ${m.protein_g} g proteina`}
                         photoUri={categoryPhotos[photoCategoryId]}
+                        photoCategoryId={photoCategoryId}
                         photoIcon={mealPhotoCategoryById(photoCategoryId).icon}
                         onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
                         onDelete={() => handleDeleteMeal(m.id)}
@@ -804,6 +805,7 @@ export default function Home() {
                     name={m.name}
                     meta={`${m.calories} kcal · ${m.protein_g} g proteina`}
                     photoUri={categoryPhotos[photoCategoryId]}
+                    photoCategoryId={photoCategoryId}
                     photoIcon={mealPhotoCategoryById(photoCategoryId).icon}
                     onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
                     onDelete={() => handleDeleteMeal(m.id)}
@@ -839,6 +841,7 @@ export default function Home() {
                   name={ex.name}
                   meta={`${ex.muscle_group} · ${targetSets} serije${doneSets > 0 ? ` · ${doneSets}/${targetSets} odrađeno` : ''}`}
                   photoUri={categoryPhotos[photoCategoryId]}
+                  photoCategoryId={photoCategoryId}
                   onPressPhoto={() => handlePickCategoryPhoto(photoCategoryId)}
                 />
               );

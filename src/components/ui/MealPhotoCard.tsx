@@ -13,6 +13,7 @@ export function MealPhotoCard({
   meta,
   warning,
   photoUri,
+  photoCategoryId,
   photoIcon,
   onPressPhoto,
   onDelete,
@@ -22,6 +23,7 @@ export function MealPhotoCard({
   meta: string;
   warning?: string;
   photoUri?: string;
+  photoCategoryId?: string;
   photoIcon: keyof typeof Ionicons.glyphMap;
   onPressPhoto: () => void;
   onDelete?: () => void;
@@ -29,7 +31,15 @@ export function MealPhotoCard({
 }) {
   return (
     <View style={styles.row}>
-      <CategoryPhoto uri={photoUri} icon={photoIcon} label={name} size={photoSize} onPress={onPressPhoto} />
+      <CategoryPhoto
+        uri={photoUri}
+        categoryId={photoCategoryId}
+        kind="obrok"
+        icon={photoIcon}
+        label={name}
+        size={photoSize}
+        onPress={onPressPhoto}
+      />
       <View style={styles.main}>
         <Text style={styles.title}>{name}</Text>
         <Text style={styles.meta}>{meta}</Text>

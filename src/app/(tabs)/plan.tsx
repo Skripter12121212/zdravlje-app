@@ -576,6 +576,8 @@ export default function Plan() {
                       <View style={styles.mealMainRow}>
                         <CategoryPhoto
                           uri={categoryPhotos[photoCategoryId]}
+                          categoryId={photoCategoryId}
+                          kind="obrok"
                           icon={mealPhotoCategoryById(photoCategoryId).icon}
                           label={meal.name}
                           size={56}
