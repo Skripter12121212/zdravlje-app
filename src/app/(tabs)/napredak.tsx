@@ -14,6 +14,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -40,6 +42,8 @@ import { describeProgressPhotos, MissingApiKeyError } from '@/lib/ai';
 import { pickAndStorePhoto } from '@/lib/photos';
 import { LineChart } from '@/components/LineChart';
 import { colors } from '@/lib/theme';
+import { WeeklySummaryCard } from '@/components/ui/WeeklySummaryCard';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   MEASUREMENT_FIELDS,
   MEASUREMENT_LABEL,
@@ -246,39 +250,17 @@ export default function Napredak() {
         </TouchableOpacity>
 
         {weekly && profile && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Zadnjih 7 dana</Text>
-            <View style={styles.statsRow}>
-              <Text style={styles.statsLabel}>Prosjek kalorija</Text>
-              <Text style={styles.statsValue}>
-                {Math.round(weekly.avg_calories)} / {profile.calorie_target} kcal
-              </Text>
-            </View>
-            <View style={styles.statsRow}>
-              <Text style={styles.statsLabel}>Prosjek proteina</Text>
-              <Text style={styles.statsValue}>
-                {Math.round(weekly.avg_protein_g)} / {profile.protein_target_g} g
-              </Text>
-            </View>
-            <View style={styles.statsRow}>
-              <Text style={styles.statsLabel}>Dani s unesenim obrocima</Text>
-              <Text style={styles.statsValue}>{weekly.meal_days} / 7</Text>
-            </View>
-            <View style={styles.statsRow}>
-              <Text style={styles.statsLabel}>Dani s ispunjenim ciljem vode</Text>
-              <Text style={styles.statsValue}>{weekly.water_goal_days} / 7</Text>
-            </View>
-            <View style={styles.statsRow}>
-              <Text style={styles.statsLabel}>Dani s treningom</Text>
-              <Text style={styles.statsValue}>{weekly.workout_days} / 7</Text>
-            </View>
-            <View style={styles.statsRow}>
-              <Text style={styles.statsLabel}>Cardio</Text>
-              <Text style={styles.statsValue}>
-                {weekly.cardio_minutes} / {cardioGoalMinutes(profile.goal)} min
-              </Text>
-            </View>
-          </View>
+          <WeeklySummaryCard
+            title="Zadnjih 7 dana"
+            stats={[
+              { label: 'Prosjek kalorija', value: `${Math.round(weekly.avg_calories)} / ${profile.calorie_target} kcal` },
+              { label: 'Prosjek proteina', value: `${Math.round(weekly.avg_protein_g)} / ${profile.protein_target_g} g` },
+              { label: 'Dani s unesenim obrocima', value: `${weekly.meal_days} / 7` },
+              { label: 'Dani s ciljem vode', value: `${weekly.water_goal_days} / 7` },
+              { label: 'Dani s treningom', value: `${weekly.workout_days} / 7` },
+              { label: 'Cardio', value: `${weekly.cardio_minutes} / ${cardioGoalMinutes(profile.goal)} min` },
+            ]}
+          />
         )}
 
         <View style={styles.card}>
@@ -316,7 +298,9 @@ export default function Napredak() {
                 {previous.photo_front ? (
                   <Image source={{ uri: previous.photo_front }} style={styles.comparePhoto} />
                 ) : (
-                  <View style={[styles.comparePhoto, styles.noPhoto]} />
+                  <LinearGradient colors={[colors.cardElevated, '#0B0B0D']} style={[styles.comparePhoto, styles.noPhoto]}>
+                    <Ionicons name="body-outline" size={28} color={colors.primary} />
+                  </LinearGradient>
                 )}
               </View>
               <View style={styles.compareCol}>
@@ -324,7 +308,9 @@ export default function Napredak() {
                 {latest.photo_front ? (
                   <Image source={{ uri: latest.photo_front }} style={styles.comparePhoto} />
                 ) : (
-                  <View style={[styles.comparePhoto, styles.noPhoto]} />
+                  <LinearGradient colors={[colors.cardElevated, '#0B0B0D']} style={[styles.comparePhoto, styles.noPhoto]}>
+                    <Ionicons name="body-outline" size={28} color={colors.primary} />
+                  </LinearGradient>
                 )}
               </View>
             </View>
@@ -353,7 +339,14 @@ export default function Napredak() {
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Povijest</Text>
-          {checkIns.length === 0 && <Text style={styles.empty}>Još nema unesenih check-inova.</Text>}
+          {checkIns.length === 0 && (
+            <EmptyState
+              icon="body-outline"
+              text="Još nema unesenih check-inova."
+              ctaLabel="+ Novi tjedni check-in"
+              onPressCta={() => setModalOpen(true)}
+            />
+          )}
           {[...checkIns].reverse().map((c) => {
             const extraMeasurements = MEASUREMENT_FIELDS.filter((f) => f !== 'waist_cm' && c[f] != null)
               .map((f) => `${MEASUREMENT_LABEL[f].toLowerCase()} ${c[f]} cm`)
@@ -465,7 +458,12 @@ const styles = StyleSheet.create({
   compareCol: { flex: 1, alignItems: 'center', gap: 6 },
   compareLabel: { fontSize: 12, color: colors.textSecondary },
   comparePhoto: { width: '100%', height: 180, borderRadius: 10 },
-  noPhoto: { backgroundColor: colors.cardElevated },
+  noPhoto: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   historyRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
