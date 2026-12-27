@@ -32,6 +32,12 @@ export default function PostavkeMenuScreen() {
           subtitle="AI prepoznavanje, alergije, kreatin"
           onPress={() => router.push('/profil/prehrana')}
         />
+        <SettingsRow
+          icon="archive-outline"
+          title="Izvoz podataka"
+          subtitle="Rezervna kopija baze i fotografija (ZIP)"
+          onPress={() => router.push('/profil/backup')}
+        />
       </ScrollView>
     </SafeAreaView>
   );

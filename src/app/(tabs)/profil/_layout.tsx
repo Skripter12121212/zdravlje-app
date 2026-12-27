@@ -15,6 +15,7 @@ export default function ProfilStackLayout() {
       <Stack.Screen name="ciljevi" options={{ title: 'Ciljevi' }} />
       <Stack.Screen name="trening" options={{ title: 'Trening' }} />
       <Stack.Screen name="prehrana" options={{ title: 'Prehrana' }} />
+      <Stack.Screen name="backup" options={{ title: 'Izvoz podataka' }} />
     </Stack>
   );
 }
